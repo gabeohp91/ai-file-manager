@@ -836,7 +836,7 @@ pub fn loc_ten(bo: &BoDieuKhien, chu: &str) -> SharedString {
 /// Bảng chọn "Sắp xếp": đặt cột và chiều cho ngăn hoạt động (thư mục vẫn đứng trước).
 pub fn dat_sap_xep(bo: &BoDieuKhien, cot: i32, giam: bool) {
     if let Some(ui) = bo.ui() {
-        ui.global::<GD>().set_hien_sap_xep(false);
+        ui.global::<GD>().invoke_dong_bang();
     }
     if tim_ca_may::dang_hien() && bo.trang_thai.borrow().tab_hien().hoat_dong == 0 {
         return;

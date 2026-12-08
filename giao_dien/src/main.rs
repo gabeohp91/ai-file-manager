@@ -26,6 +26,7 @@ mod cay_thu_muc;
 mod chuot;
 mod cong_cu;
 mod chi_tiet;
+mod chon_chi_tiet;
 mod cot_shell;
 mod dai_dien;
 mod chup;

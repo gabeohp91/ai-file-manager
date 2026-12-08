@@ -483,6 +483,18 @@ fn thuc_hien(ui: &CuaSo, bo: &BoDieuKhien, buoc: &str) -> Option<Duration> {
         "trang-cai-dat-tim" => gd.set_tim_cai_dat(gia_tri.trim().into()),
         "cua-so-moi" => gd.invoke_cua_so_moi(),
         "bang-moi" => gd.set_hien_moi(!gd.get_hien_moi()),
+        "bang-xem" => gd.set_hien_xem(!gd.get_hien_xem()),
+        // Submenu of the View / Sort menu, as if its row were hovered.
+        // Bảng con của bảng Xem / Sắp xếp, như khi rê vào hàng của nó.
+        "bang-con" => gd.set_hien_bang_con(!gd.get_hien_bang_con()),
+        // "Choose details": open (1: back to the Sort menu after), filter, toggle the n-th row shown,
+        // OK (1) or Cancel (0).
+        // "Chọn chi tiết": mở (1: xong về bảng Sắp xếp), lọc, bật / tắt hàng thứ n đang hiện, OK (1)
+        // hay Huỷ (0).
+        "chon-chi-tiet" => gd.invoke_mo_chon_chi_tiet(so == 1),
+        "loc-chi-tiet" => gd.invoke_loc_chi_tiet(gia_tri.trim().into()),
+        "tick-chi-tiet" => gd.invoke_doi_chi_tiet(so),
+        "xong-chi-tiet" => gd.invoke_xong_chi_tiet(so == 1),
         "bang-sap-xep" => gd.set_hien_sap_xep(!gd.get_hien_sap_xep()),
         "huy-viec" => gd.invoke_huy_viec(),
         "ghi-kho" => println!("[kho] ghi_xong={}", hinh_xem::cho_ranh(Duration::from_secs(60))),

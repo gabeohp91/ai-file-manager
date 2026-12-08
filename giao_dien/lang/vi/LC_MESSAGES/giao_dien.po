@@ -1282,3 +1282,27 @@ msgstr "{} · đã xong"
 
 msgid "{} · running in the background"
 msgstr "{} · đang chạy ngầm"
+
+msgid "More…"
+msgstr "Thêm…"
+
+msgid "Choose details"
+msgstr "Chọn chi tiết"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Ticked details can be used to sort and group, and show as columns in Details view."
+msgstr "Chi tiết được đánh dấu dùng để sắp xếp, nhóm, và hiện thành cột ở kiểu Chi tiết."
+
+msgid "Find a detail"
+msgstr "Tìm chi tiết"
+
+msgid "No details match."
+msgstr "Không có chi tiết nào khớp."
+
+msgid "{} ticked"
+msgstr "Đã đánh dấu {}"
+
+msgid "Use the ticked details"
+msgstr "Dùng các chi tiết đã đánh dấu"

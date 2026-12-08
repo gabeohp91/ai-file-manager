@@ -516,8 +516,10 @@ export global GD {
     // ----- View layout of the active pane (loi::xem::kieu, see NganGD.kieu) -----
     // ----- Kiểu xem của ngăn đang hoạt động (loi::xem::kieu, xem NganGD.kieu) -----
     in property <int> kieu_xem: 0;
-    // Group by of the active pane: 0 none, 1 name, 2 date modified, 3 type, 4 size.
-    // Nhóm theo của ngăn hoạt động: 0 không, 1 tên, 2 ngày sửa, 3 loại, 4 kích thước.
+    // Group by of the active pane: 0 none, 1 name, 2 date modified, 3 type, 4 size, 5 date created,
+    // 7… a Windows property (column id).
+    // Nhóm theo của ngăn hoạt động: 0 không, 1 tên, 2 ngày sửa, 3 loại, 4 kích thước, 5 ngày tạo,
+    // 7… một thuộc tính Windows (mã cột).
     in property <int> nhom_theo: 0;
     // View ▸ Show: hidden items, file name extensions, item check boxes (saved in cai_dat.txt).
     // Xem ▸ Hiện: mục ẩn, đuôi tên tệp, ô đánh dấu (lưu ở cai_dat.txt).
@@ -620,6 +622,33 @@ export global GD {
     // Bảng chọn "Mới" và "Sắp xếp" (vẽ trong cửa sổ, bấm ra ngoài thì đóng).
     in-out property <bool> hien_moi;
     in-out property <bool> hien_sap_xep;
+    in-out property <bool> hien_xem;
+    // The submenu of the open View or Sort menu is shown (Show ▸, Group by ▸).
+    // Đang hiện bảng con của bảng Xem hay Sắp xếp (Hiện ▸, Nhóm theo ▸).
+    in-out property <bool> hien_bang_con;
+    // Rows of the Sort menu (ma = column id) and of Group by (ma = number as in nhom_theo); bat = in use.
+    // Các hàng của bảng Sắp xếp (ma = mã cột) và Nhóm theo (ma = số như nhom_theo); bat = đang dùng.
+    in property <[CotChonGD]> cot_xep;
+    in property <[CotChonGD]> nhom_xep;
+    // "Choose details" dialog (src/chon_chi_tiet.rs): the Windows properties matching the filter.
+    // Opened with true, it goes back to the Sort menu when done.
+    // Hộp "Chọn chi tiết" (src/chon_chi_tiet.rs): các thuộc tính Windows khớp ô lọc. Mở với true
+    // thì xong quay lại bảng Sắp xếp.
+    in-out property <bool> hien_chi_tiet_chon;
+    in property <[CotChonGD]> ds_chi_tiet;
+    in property <int> so_chi_tiet_bat;
+    callback mo_chon_chi_tiet(bool);
+    callback loc_chi_tiet(string);
+    callback doi_chi_tiet(int);
+    callback xong_chi_tiet(bool);
+    // Closes the New, Sort and View menus with their submenus.
+    // Đóng các bảng Mới, Sắp xếp, Xem cùng bảng con của chúng.
+    public function dong_bang() {
+        root.hien_moi = false;
+        root.hien_sap_xep = false;
+        root.hien_xem = false;
+        root.hien_bang_con = false;
+    }
     // In-place rename: pane and row being renamed (-1 means none), text being typed, byte position of the end
     // of the name part (excluding the extension) for preselection.
     // Đổi tên tại hàng: ngăn và hàng đang đổi (-1 là không), chữ đang gõ, vị trí byte cuối

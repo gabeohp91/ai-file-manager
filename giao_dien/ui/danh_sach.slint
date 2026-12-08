@@ -482,7 +482,7 @@ export component NganDanhSach inherits Rectangle {
                     bam => {
                         // The Location column is not sortable.
                         // Cột Vị trí không sắp xếp được.
-                        if (c.ma <= 5) {
+                        if (c.ma != 6) {
                             GD.bam_cot(root.so, c.ma);
                         }
                     }
@@ -504,6 +504,10 @@ export component NganDanhSach inherits Rectangle {
                 y: parent.height;
                 close-policy: close-on-click-outside;
                 BangCot {
+                    them => {
+                        bang_cot.close();
+                        GD.mo_chon_chi_tiet(false);
+                    }
                     cao_toi_da: max(Token.cao_nut * 4, root.height - parent.y - Token.k2);
                 }
             }

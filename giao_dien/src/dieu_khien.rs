@@ -270,7 +270,7 @@ fn ngan_gd(ngan: &Ngan, so_cot: usize) -> NganGD {
         loi: ngan.loi().unwrap_or("").into(),
         dang_tai: ngan.dang_tai(),
         co_len: ngan.co_the_len(),
-        cot: ngan.sap_xep().cot as i32,
+        cot: ngan.sap_xep().cot.so(),
         giam: ngan.sap_xep().giam,
         so_hang: ngan.so_hien() as i32,
         dang_loc: !ngan.loc().trim().is_empty(),

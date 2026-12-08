@@ -595,6 +595,9 @@ component MucCot inherits Rectangle {
 // Bảng chọn cột (chuột phải vào hàng tiêu đề): bật / tắt, đổi thứ tự cột,
 // "Vừa nội dung mọi cột" (Ctrl + dấu cộng).
 export component BangCot inherits Rectangle {
+    // "More…": every Windows property (the "Choose details" dialog).
+    // "Thêm…": mọi thuộc tính Windows (hộp "Chọn chi tiết").
+    callback them();
     // Height available below the header row: the column list scrolls when the menu would not fit.
     // Chiều cao còn lại dưới hàng tiêu đề: danh sách cột cuộn khi bảng không vừa.
     in property <length> cao_toi_da: 10000px;
@@ -642,6 +645,38 @@ export component BangCot inherits Rectangle {
         Rectangle {
             height: Token.net;
             background: Token.vien;
+        }
+
+        Rectangle {
+            height: Token.cao_nut;
+            border-radius: Token.bo_28;
+            background: nut_them.has-hover ? Token.ro : Token.trong;
+            accessible-role: button;
+            accessible-label: @tr("More…");
+            HorizontalLayout {
+                padding-left: Token.k2;
+                padding-right: Token.k3;
+                spacing: Token.k2;
+                BieuTuong {
+                    width: Token.co_bt;
+                    ky_hieu: KyHieu.them;
+                    color: Token.chu_2;
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: @tr("More…");
+                    font-size: Token.co_nut;
+                    color: Token.chu;
+                    vertical-alignment: center;
+                }
+            }
+
+            nut_them := TouchArea {
+                clicked => {
+                    root.them();
+                }
+            }
         }
 
         Rectangle {

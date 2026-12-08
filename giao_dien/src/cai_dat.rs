@@ -489,6 +489,7 @@ fn doi_mo_thu_muc(ui: &CuaSo, bat: bool) {
 /// The Win32 window was just created: set the backdrop from the material and color mode.
 /// Cửa sổ Win32 vừa được tạo: đặt backdrop theo chất liệu và chế độ màu.
 pub fn khi_co_cua_so(ui: &CuaSo, hwnd: isize) {
+    crate::ti_le::ap(ui);
     crate::bieu_tuong_tep::dat_ti_le(ui.window().scale_factor());
     crate::che_do::khi_tao_cua_so(hwnd);
     nen_he_thong::gan(hwnd);
@@ -537,6 +538,9 @@ pub fn doi(ui: &CuaSo, khoa: &str, gia_tri: i32) {
             ap_chat_lieu(ui);
             ghi(khoa, nen_he_thong::TEN[v as usize]);
         }
+        // Interface scale (src/ti_le.rs): applied to the open window at once.
+        // Tỷ lệ giao diện (src/ti_le.rs): áp ngay cho cửa sổ đang mở.
+        "ti_le" => ghi(khoa, &crate::ti_le::doi(ui, gia_tri)),
         "mat_do" => {
             let v = gia_tri.clamp(0, 2);
             token.set_mat_do(v);

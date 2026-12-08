@@ -387,6 +387,9 @@ export global GD {
     // The last path segments, shown in the address bar when not typing.
     // Các mảnh cuối của đường dẫn, hiện ở ô địa chỉ khi không gõ.
     in property <[ManhDiaChi]> manh_dia_chi;
+    // The open folder is a plain drive path: a narrow address box may fold its leading segments into "…".
+    // Thư mục đang mở là đường dẫn ổ đĩa thường: ô địa chỉ hẹp được gập các mảnh đầu vào "…".
+    in property <bool> dia_chi_gap_duoc;
     in-out property <string> loc;
     in property <bool> co_lui;
     in property <bool> co_toi;
@@ -762,6 +765,12 @@ export global GD {
     // Windows display language name, for the Auto hint ("English" / "Tiếng Việt").
     // Tên ngôn ngữ hiển thị của Windows, cho dòng chú của Tự động.
     in property <string> ngon_ngu_windows;
+    // Interface scale (src/ti_le.rs): the selected choice (0 follows Windows, then 100 % … 250 %)
+    // and the display scale Windows reports, in percent, for the hint.
+    // Tỷ lệ giao diện (src/ti_le.rs): mục đang chọn (0 là theo Windows, rồi 100 % … 250 %) và tỷ
+    // lệ màn hình Windows báo, tính bằng phần trăm, cho dòng chú.
+    in property <int> ti_le_chon;
+    in property <int> ti_le_windows: 100;
     // App version shown in About (from Cargo.toml).
     // Phiên bản ứng dụng ghi ở mục Giới thiệu (lấy từ Cargo.toml).
     in property <string> phien_ban;

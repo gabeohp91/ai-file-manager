@@ -64,9 +64,15 @@ export component CuaSo inherits Window {
     changed width => {
         GD.rong_cua_so = self.width;
     }
-    // Widest the right pane may get in this window.
-    // Bề rộng lớn nhất khung phải được phép trong cửa sổ này.
-    property <length> khung_phai_toi_da: max(Token.rong_khung_phai_min, GD.rong_cua_so * Token.ti_le_khung_phai_toi_da);
+    // Widest the right pane may get in this window: a share of the window, and never more than
+    // what is left once the navigation pane and the narrowest file list(s) have their room. A
+    // width saved in a larger window would otherwise push the pane out of a smaller one.
+    // Bề rộng lớn nhất khung phải được phép trong cửa sổ này: một phần của cửa sổ, và không bao
+    // giờ hơn phần còn lại sau khi ngăn điều hướng và (các) danh sách tệp hẹp nhất đã có chỗ. Nếu
+    // không, bề rộng lưu ở cửa sổ lớn sẽ đẩy khung ra ngoài cửa sổ nhỏ hơn.
+    property <length> cho_ngan_trai: !GD.hien_ngan_trai ? 0px : GD.ngan_trai_gon || GD.rat_hep ? Token.rong_ngan_gon + Token.k2 : GD.rong_ngan_trai + Token.k2;
+    property <length> cho_danh_sach: GD.chia_doi ? 2 * Token.rong_ngan_ds_min + Token.cao_nut + 2 * Token.k2 : Token.rong_ngan_ds_min;
+    property <length> khung_phai_toi_da: max(Token.rong_khung_phai_min, min(GD.rong_cua_so * Token.ti_le_khung_phai_toi_da, GD.rong_cua_so - root.cho_ngan_trai - root.cho_danh_sach - 6 * Token.k2));
     // In-row rename finished (or cancelled): keyboard focus returns to the list.
     // Đổi tên tại hàng xong (hoặc huỷ): tiêu điểm bàn phím về danh sách.
     property <int> hang_doi_ten: GD.doi_ten_hang;

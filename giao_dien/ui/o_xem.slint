@@ -52,6 +52,7 @@ export component TieuDeNhom inherits Rectangle {
                 color: Token.nhan;
                 vertical-alignment: center;
                 horizontal-stretch: 0;
+                overflow: elide;
             }
 
             Text {
@@ -597,7 +598,9 @@ export component BangCot inherits Rectangle {
     // Height available below the header row: the column list scrolls when the menu would not fit.
     // Chiều cao còn lại dưới hàng tiêu đề: danh sách cột cuộn khi bảng không vừa.
     in property <length> cao_toi_da: 10000px;
-    width: Token.rong_bang_chon;
+    // Wide enough for its longest row (names and shortcut grow with the text size).
+    // Đủ rộng cho hàng dài nhất (tên và phím tắt lớn theo cỡ chữ).
+    width: max(Token.rong_bang_chon, ds.preferred-width);
     height: min(ds.preferred-height, root.cao_toi_da);
     border-radius: Token.bo_the;
     background: Token.mat;
@@ -624,6 +627,7 @@ export component BangCot inherits Rectangle {
             vertical-stretch: 1;
             min-height: Token.cao_nut;
             preferred-height: ds_cot.preferred-height;
+            preferred-width: ds_cot.preferred-width;
             content-height: ds_cot.preferred-height;
             ds_cot := VerticalLayout {
                 spacing: Token.khe;

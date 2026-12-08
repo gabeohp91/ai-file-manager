@@ -1043,6 +1043,7 @@ fn cai_ctrl_lan(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
     use slint::winit_030::winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
     use slint::winit_030::{EventResult, WinitWindowAccessor};
     let b = Rc::downgrade(bo);
+    let ui_yeu = ui.as_weak();
     ui.window().on_winit_window_event(move |_, su_kien| match su_kien {
         WindowEvent::ModifiersChanged(m) => {
             voi(|tt| tt.ctrl = m.state().control_key());
@@ -1055,6 +1056,21 @@ fn cai_ctrl_lan(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
         // Moved to a monitor with another DPI: large icons are rebuilt at the new pixel size.
         // Sang màn hình DPI khác: biểu tượng lớn dựng lại theo số điểm ảnh mới.
         WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+            // Interface scale (src/ti_le.rs): a pinned size stays whatever Windows announces, so
+            // the message is not passed on; in either case the window is brought to the factor
+            // that applies once this message has been handled.
+            // Tỷ lệ giao diện (src/ti_le.rs): cỡ đã ghim giữ nguyên dù Windows báo gì, nên tin nhắn
+            // không được chuyển tiếp; trường hợp nào cửa sổ cũng được đưa về hệ số đang áp dụng
+            // sau khi tin nhắn này được xử lý xong.
+            let ui_yeu = ui_yeu.clone();
+            slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                if let Some(ui) = ui_yeu.upgrade() {
+                    crate::ti_le::ap(&ui);
+                }
+            });
+            if crate::ti_le::dang_ghim() {
+                return EventResult::PreventDefault;
+            }
             crate::bieu_tuong_tep::dat_ti_le(*scale_factor as f32);
             // Rows ask their icons again and the grid picks its thumbnail size for the new scale.
             // Các hàng hỏi lại biểu tượng và lưới chọn cỡ hình thu nhỏ theo hệ số mới.

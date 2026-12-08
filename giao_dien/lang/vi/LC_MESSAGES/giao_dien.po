@@ -46,6 +46,15 @@ msgstr "Máy này chưa có backdrop của Windows 11 (cần Windows 11 22H2 tr�
 msgid "Solid color: every surface is fully opaque; nothing behind shows through."
 msgstr "Màu đặc: mọi mặt đục hẳn, không lộ nền phía sau."
 
+msgid "Interface scale"
+msgstr "Tỷ lệ giao diện"
+
+msgid "Size of text, icons and controls in this app. Follow Windows uses the display scale set in Windows Settings (now {}%)."
+msgstr "Cỡ của chữ, biểu tượng và các nút trong ứng dụng này. Theo Windows là dùng tỷ lệ màn hình đặt trong Cài đặt Windows (hiện {}%)."
+
+msgid "Follow Windows"
+msgstr "Theo Windows"
+
 msgid "Density"
 msgstr "Mật độ"
 

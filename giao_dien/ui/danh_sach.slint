@@ -333,7 +333,9 @@ export component NganDanhSach inherits Rectangle {
     // Same preferred width so both panes share space evenly when split.
     // Cùng bề rộng mong muốn để hai ngăn chia đều chỗ khi chia đôi.
     preferred-width: Token.rong_ngan_ds;
-    min-width: Token.rong_ngan_ds_min;
+    // Split: each list may get narrower, so both still fit in the smallest window.
+    // Chia đôi: mỗi danh sách được hẹp hơn, để cả hai vẫn vừa trong cửa sổ nhỏ nhất.
+    min-width: GD.chia_doi ? Token.rong_ngan_ds_min_doi : Token.rong_ngan_ds_min;
     border-radius: Token.bo_the;
     // Split: the right pane gets a light accent tint and an accent-blended border to differ from the left pane.
     // Chia đôi: ngăn phải phủ nhẹ màu nhấn và viền pha nhấn để khác ngăn trái.

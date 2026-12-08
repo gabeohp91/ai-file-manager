@@ -226,7 +226,13 @@ export component HangDanhSach inherits Rectangle {
             if !root.dang_doi_ten: Text {
                 text: root.du_lieu.ten;
                 horizontal-stretch: 1;
-                min-width: Token.rong_cot_ten_min - Token.co_bt_tep - Cot.cach;
+                // Keeps a readable width while other columns give way; in a pane narrower than
+                // that (split view in a small window) it follows the pane, so the name ends
+                // with "…" instead of being cut at the pane's edge.
+                // Giữ bề rộng đọc được trong khi các cột khác nhường chỗ; ở ngăn hẹp hơn mức đó
+                // (chia đôi trong cửa sổ nhỏ) thì theo ngăn, để tên kết thúc bằng "…" thay vì bị
+                // cắt ở mép ngăn.
+                min-width: max(Token.k6, min(Token.rong_cot_ten_min, root.width - 2 * Token.k3 - (root.o_danh_dau ? Token.k5 + Cot.cach : 0px)) - Token.co_bt_tep - Cot.cach);
                 font-size: Token.co_than;
                 color: Token.mau_ten(root.du_lieu.mau_ten);
                 vertical-alignment: center;
@@ -500,6 +506,7 @@ export component TieuDeCot inherits Rectangle {
             font-weight: root.dang_xep ? Token.dam : Token.thuong;
             color: root.dang_xep || vung.has-hover ? Token.chu_2 : Token.chu_3;
             vertical-alignment: center;
+            overflow: elide;
         }
 
         if root.dang_xep: BieuTuong {

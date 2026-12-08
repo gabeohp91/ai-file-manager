@@ -112,7 +112,9 @@ const BANG: [MoTa; SO] = [
         nhom: nhom::GIAO_DIEN,
         ky_hieu: "\u{E8DA}",
         ten: ("Display the full path in the tab title", "Hiện đường dẫn đầy đủ trên tên tab"),
-        chu: ("Tabs show C:\\Users\\Name\\Documents instead of Documents.", "Tab ghi C:\\Users\\Tên\\Documents thay vì Documents."),
+        // Kept free of long unbreakable runs (a whole sample path would not wrap in a narrow card).
+        // Tránh đoạn dài không ngắt được (cả một đường dẫn mẫu sẽ không xuống dòng ở thẻ hẹp).
+        chu: ("Tabs show the whole path (C:\\Users\\…) instead of the folder name alone.", "Tab ghi cả đường dẫn (C:\\Users\\…) thay vì chỉ tên thư mục."),
     },
     MoTa {
         ma: TuyChon::AnTepHeThong,

@@ -199,16 +199,25 @@ component ChuMa inherits TextInput {
 component LienKetNho inherits Rectangle {
     in property <string> chu;
     in property <color> mau: Token.nhan;
+    // A long sentence used as a link: in a narrow pane it wraps onto more lines instead of running
+    // out of its card. Short links keep the width of their text.
+    // Một câu dài dùng làm liên kết: ở khung hẹp thì xuống dòng thay vì chạy ra ngoài thẻ. Liên
+    // kết ngắn giữ bề rộng đúng bằng chữ.
+    in property <bool> xuong_dong;
     callback bam();
     height: chu_lk.preferred-height + Token.k1;
-    width: chu_lk.preferred-width;
+    min-width: root.xuong_dong ? Token.k6 : chu_lk.preferred-width;
+    preferred-width: chu_lk.preferred-width;
+    max-width: chu_lk.preferred-width;
     accessible-role: button;
     accessible-label: chu;
     chu_lk := Text {
+        width: root.width;
         text: root.chu;
         font-size: Token.co_nhan;
         color: vung.has-hover ? Token.nhan_dam : root.mau;
         vertical-alignment: center;
+        wrap: root.xuong_dong ? word-wrap : no-wrap;
     }
 
     vung := TouchArea {
@@ -406,6 +415,7 @@ component KhoiAgent inherits VerticalLayout {
             if root.k.nao && AG.kieu_nao == 1: HorizontalLayout {
                 alignment: start;
                 LienKetNho {
+                    xuong_dong: true;
                     chu: @tr("Allow writing for one turn");
                     bam => {
                         AG.dat_nao(2);
@@ -415,6 +425,7 @@ component KhoiAgent inherits VerticalLayout {
             if root.k.muc_can > AG.quyen && !root.k.nao: HorizontalLayout {
                 alignment: start;
                 LienKetNho {
+                    xuong_dong: true;
                     chu: @tr("Switch to “{}” (then resend the prompt)", root.k.ten_muc_can);
                     bam => {
                         AG.dat_quyen(root.k.muc_can);
@@ -579,6 +590,7 @@ component KhoiAgent inherits VerticalLayout {
             text: root.k.tieu_de;
             font-size: Token.co_nhan;
             color: root.k.loi ? Token.nguy : Token.chu_3;
+            overflow: elide;
         }
     }
 }
@@ -1312,19 +1324,23 @@ component NoiDungAgent inherits VerticalLayout {
             HorizontalLayout {
                 spacing: Token.k2;
                 vertical-stretch: 0;
-                height: Token.cao_nho;
-                BieuTuong {
-                    width: Token.k4;
-                    height: Token.cao_nho;
-                    ky_hieu: KyHieu.canh_bao;
-                    font-size: Token.co_bt_nho;
-                    color: Token.nguy;
+                VerticalLayout {
+                    alignment: start;
+                    BieuTuong {
+                        width: Token.k4;
+                        height: Token.cao_nho;
+                        ky_hieu: KyHieu.canh_bao;
+                        font-size: Token.co_bt_nho;
+                        color: Token.nguy;
+                    }
                 }
 
+                // In a narrow pane the question wraps onto a second line.
+                // Ở khung hẹp câu hỏi xuống dòng thứ hai.
                 Text {
                     horizontal-stretch: 1;
-                    height: Token.cao_nho;
                     vertical-alignment: center;
+                    wrap: word-wrap;
                     text: @tr("Turn on Full access for this session?");
                     font-size: Token.co_nut;
                     font-weight: Token.dam;

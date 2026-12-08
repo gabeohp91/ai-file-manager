@@ -292,6 +292,11 @@ i) Tab và mở lại phiên
   mở nó trong tab nền; chuột giữa vào tab thì đóng tab.
 - Nút bánh răng ở góc phải thanh lệnh: bấm để mở trang Cài đặt trong một tab,
   bấm lần nữa khi đang xem trang đó để đóng tab và quay về tab trước.
+- Chữ và biểu tượng nhỏ quá hay to quá: Cài đặt > Giao diện > Tỷ lệ giao diện.
+  Theo Windows (mặc định) dùng tỷ lệ màn hình của Windows; hoặc ghim một mức
+  từ 100% tới 250% cho riêng ứng dụng này. Đổi là áp ngay. Khi chữ lớn hoặc
+  cửa sổ hẹp, giao diện tự xếp lại (hàng lựa chọn gập thành nút xổ xuống, ô
+  địa chỉ dồn các thư mục đầu vào "…") thay vì cắt chữ.
 - Đóng cửa sổ rồi mở lại: các tab, tab đang xem và chia đôi được mở lại.
   Đổi ở Cài đặt > Cửa sổ > Khi mở lại: Mở lại các tab lần trước / Trang chủ.
 

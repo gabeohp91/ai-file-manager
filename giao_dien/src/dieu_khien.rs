@@ -919,6 +919,12 @@ impl BoDieuKhien {
         gd.set_co_toi(ngan.co_the_toi());
         gd.set_co_len(ngan.co_the_len());
         dat_neu_khac(&self.manh_gd, manh_dia_chi(ngan.duong_dan(), 3));
+        // Plain drive path: the address box may fold leading segments into "…" when it is narrow
+        // (the "…" panel lists the folders above a real path).
+        // Đường dẫn ổ đĩa thường: ô địa chỉ được gập các mảnh đầu vào "…" khi hẹp (bảng "…" liệt
+        // kê các thư mục phía trên của một đường dẫn thật).
+        let d = ngan.duong_dan();
+        gd.set_dia_chi_gap_duoc(vi_tri_ao::cua(d).is_none() && !vi_tri_ao::la_thu_vien(d) && d.to_str().is_some_and(|s| s.as_bytes().get(1) == Some(&b':')));
 
         // Whole-PC search: results take over the left pane when the search box has text.
         // Tìm cả máy: kết quả chiếm ngăn trái khi ô tìm có chữ.

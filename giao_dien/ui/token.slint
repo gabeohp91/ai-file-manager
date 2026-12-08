@@ -356,6 +356,13 @@ export global Token {
     out property <length> cao_nhap_min: 44px;
     out property <length> cao_nhap_toi_da: 320px;
     out property <length> rong_tim: 340px;
+    // Address box: what the row holds beside the trail and the search box (buttons, icon, paddings),
+    // and the trail widths under which only one, then two, named segments are kept.
+    // Ô địa chỉ: phần hàng chứa ngoài chuỗi mảnh và ô tìm (các nút, biểu tượng, đệm), và các bề
+    // rộng chuỗi mà dưới đó chỉ giữ một, rồi hai, mảnh có tên.
+    out property <length> rong_quanh_dia_chi: 240px;
+    out property <length> diem_dia_chi_1: 230px * ti_le_chu;
+    out property <length> diem_dia_chi_2: 380px * ti_le_chu;
     out property <length> rong_nut_cua_so: 46px;
     out property <length> rong_tab_toi_da: 220px;
     out property <length> canh_doi_kich: 6px;
@@ -428,6 +435,9 @@ export global Token {
     // Settings page: group column, maximum content width, toggle switch.
     // Trang Cài đặt: cột nhóm, bề rộng tối đa của nội dung, công tắc.
     out property <length> rong_cot_cai_dat: 248px;
+    // Narrowest the settings column stays beside the full group column; under it the group column folds to icons.
+    // Bề rộng hẹp nhất mà cột cài đặt còn nằm cạnh cột nhóm đầy đủ; hẹp hơn thì cột nhóm thu về biểu tượng.
+    out property <length> rong_noi_dung_cai_dat_min: 370px * ti_le_chu;
     out property <length> rong_noi_dung_cai_dat: 860px;
     out property <length> rong_cong_tac: 40px;
     out property <length> cao_cong_tac: 20px;
@@ -440,6 +450,18 @@ export global Token {
     // "New", "Sort" menus; copy progress bar in the status bar.
     // Bảng chọn "Mới", "Sắp xếp"; thanh tiến độ chép ở thanh trạng thái.
     out property <length> rong_bang_chon: 248px;
+    // Narrowest a folded segmented control gets (current choice + chevron).
+    // Bề rộng hẹp nhất của phân đoạn khi gập (lựa chọn đang dùng + mũi tên).
+    out property <length> rong_phan_doan_gap: 120px;
+    // Narrowest the text of a Settings card (icon chip included) stays beside its control.
+    // Bề rộng hẹp nhất mà phần chữ của thẻ Cài đặt (kể cả ô biểu tượng) còn nằm cạnh điều khiển.
+    out property <length> rong_chu_the_min: 220px * ti_le_chu;
+    // Narrowest a file list gets when the view is split in two.
+    // Bề rộng hẹp nhất của một danh sách tệp khi chia đôi.
+    out property <length> rong_ngan_ds_min_doi: 180px;
+    // Widest a tooltip gets before its text wraps.
+    // Bề rộng lớn nhất của lời nhắc trước khi chữ xuống dòng.
+    out property <length> rong_goi_y_toi_da: 420px * ti_le_chu;
     out property <length> rong_thanh_tien_do: 120px;
     out property <color> phu_nen: tuong_phan_cao ? hc_nen.with-alpha(0.6) : toi ? #000000a0 : #0b0e1666;
     // Plan step list: max height before scrolling, height of one step.

@@ -62,6 +62,7 @@ export component ThanhTrangThai inherits HorizontalLayout {
         font-size: Token.co_nhan;
         color: Token.chu_3;
         vertical-alignment: center;
+        overflow: elide;
     }
     if GD.viec_dang_chay != "": VerticalLayout {
         alignment: center;
@@ -323,6 +324,7 @@ component MucBang inherits Rectangle {
             font-size: Token.co_nut;
             color: Token.chu;
             vertical-alignment: center;
+            overflow: elide;
         }
 
         if root.phim != "": Text {
@@ -364,7 +366,9 @@ component TamBang inherits Rectangle {
 // Bảng chọn của nút "Mới": thư mục mới hoặc tệp rỗng thông dụng, rồi các loại tệp Windows
 // đăng ký ở ShellNew (Word, Excel, Thư mục nén ZIP, Lối tắt...; src/moi_mau.rs).
 export component BangMoi inherits TamBang {
-    width: Token.rong_bang_chon * 1.4;
+    // As wide as the longest file type name (they come from Windows), within limits.
+    // Rộng bằng tên loại tệp dài nhất (tên do Windows đưa), trong giới hạn.
+    width: clamp(ds_moi.preferred-width, Token.rong_bang_chon * 1.4, Token.rong_bang_chon * 2.2);
     height: ds_moi.preferred-height;
     ds_moi := VerticalLayout {
         padding: Token.k1;
@@ -421,7 +425,7 @@ export component BangSapXep inherits TamBang {
     // Tiêu chí của ngăn đang hoạt động.
     in property <int> cot;
     in property <bool> giam;
-    width: Token.rong_bang_chon;
+    width: max(Token.rong_bang_chon, ds_sx.preferred-width);
     height: ds_sx.preferred-height;
     ds_sx := VerticalLayout {
         padding: Token.k1;
@@ -563,6 +567,7 @@ export component HopXacNhan inherits Rectangle {
                 font-size: Token.co_lon;
                 font-weight: Token.dam;
                 color: Token.chu;
+                wrap: word-wrap;
             }
 
             Text {

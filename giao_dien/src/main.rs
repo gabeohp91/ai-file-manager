@@ -62,6 +62,7 @@ mod phien;
 mod phim_tat;
 mod quy_tac_gd;
 mod tham_so;
+mod ti_le;
 mod the_bay;
 mod tim_ca_may;
 mod tim_thu_muc;
@@ -165,6 +166,9 @@ fn chay(tham_so: ThamSo) -> Result<(), String> {
     // Thư mục dữ liệu (kho hình, chỉ mục, cài đặt, nhật ký). Chế độ tự chạy
     // không có `--du-lieu` thì không ghi gì.
     du_lieu::dat(tham_so.thu_muc_du_lieu());
+    // Interface scale: a pinned size must reach Slint before any window or thread exists.
+    // Tỷ lệ giao diện: cỡ đã ghim phải tới Slint trước khi có cửa sổ hay luồng nào.
+    ti_le::khoi_dau();
     let cai_dat = cai_dat::CaiDat::doc();
     // Language for Rust texts from here on (Slint texts follow once the window exists).
     // Ngôn ngữ cho chữ phía Rust từ đây (chữ Slint đổi theo khi đã có cửa sổ).

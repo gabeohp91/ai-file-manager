@@ -467,7 +467,7 @@ fn muc_ao(ten: String, la_thu_muc: bool, duong: PathBuf, vi_tri: String, khoi: u
 }
 
 /// "120 GB free of 476 GB", the wording of File Explorer's drive tiles (small numbers get one decimal).
-/// "120 GB còn trống trong tổng số 476 GB", đúng câu ở ô ổ đĩa của File Explorer (số nhỏ có một chữ số lẻ).
+/// "Còn 120 GB trong 476 GB" (số nhỏ có một chữ số lẻ): ngắn hơn câu của File Explorer để ô hẹp vẫn hiện đủ cả tổng.
 pub fn cau_dung_luong(trong: u64, tong: u64) -> String {
     let vi = loi::ngon_ngu::la_tieng_viet();
     let gb = |b: u64| {
@@ -480,7 +480,7 @@ pub fn cau_dung_luong(trong: u64, tong: u64) -> String {
             format!("{x:.0}")
         }
     };
-    loi::trf!("{} GB free of {} GB", "{} GB còn trống trong tổng số {} GB", gb(trong), gb(tong))
+    loi::trf!("{} GB free of {} GB", "Còn {} GB trong {} GB", gb(trong), gb(tong))
 }
 
 /// This PC, like File Explorer 11: "Devices and drives" (local drives, first block) then "Network
@@ -623,8 +623,8 @@ mod kiem_thu {
     fn cau_dung_luong_de_doc() {
         loi::ngon_ngu::dat(loi::ngon_ngu::NgonNgu::Vi);
         let g = 1024u64 * 1024 * 1024;
-        assert_eq!(cau_dung_luong(120 * g, 476 * g), "120 GB còn trống trong tổng số 476 GB");
-        assert_eq!(cau_dung_luong(g / 2, 32 * g), "0,5 GB còn trống trong tổng số 32 GB");
+        assert_eq!(cau_dung_luong(120 * g, 476 * g), "Còn 120 GB trong 476 GB");
+        assert_eq!(cau_dung_luong(g / 2, 32 * g), "Còn 0,5 GB trong 32 GB");
         // English on this thread only.
         // Tiếng Anh chỉ trên luồng này.
         loi::ngon_ngu::dat_cho_luong(Some(loi::ngon_ngu::NgonNgu::En));

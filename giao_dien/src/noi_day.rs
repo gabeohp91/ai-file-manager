@@ -290,6 +290,9 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
         b.dieu_huong(|n| n.len());
     });
     noi!(gd, bo, on_bat_tat_chia_doi, |b| {
+        if b.trang_thai.borrow().tab_hien().la_cai_dat() {
+            return b.bao(loi::ngon_ngu::tr("Split view is not used in Settings.", "Cài đặt không dùng chia đôi."));
+        }
         if let Some(yeu_cau) = b.sua(|t| t.bat_tat_chia_doi()) {
             b.chay(yeu_cau);
         }

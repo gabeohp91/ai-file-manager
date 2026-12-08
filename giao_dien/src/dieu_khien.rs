@@ -330,7 +330,7 @@ fn dung_loi_tat(ghim: &[LoiTat], doc_nhan: bool) -> Vec<LoiTatGD> {
 /// Controller of the UI thread (for modules receiving results from background threads).
 /// Bộ điều khiển của luồng giao diện (cho các mô-đun nhận kết quả từ luồng nền).
 fn la_tab_cai_dat(tab: &loi::tab::Tab) -> bool {
-    tab.ngan.iter().any(|n| n.vi_tri_ao() == Some(ViTriAo::CaiDat))
+    tab.la_cai_dat()
 }
 
 pub fn bo_hien_tai() -> Option<Rc<BoDieuKhien>> {
@@ -408,8 +408,19 @@ impl BoDieuKhien {
 
     /// Modifies state within one short mutable borrow.
     /// Sửa trạng thái trong một lần mượn ghi ngắn.
+    ///
+    /// Settings never shares a tab with a second pane, whichever way it was reached.
+    /// Cài đặt không bao giờ chung tab với ngăn thứ hai, dù tới bằng đường nào.
     pub fn sua<R>(&self, viec: impl FnOnce(&mut TrangThai) -> R) -> R {
-        viec(&mut self.trang_thai.borrow_mut())
+        let (kq, ve_mot_ngan) = {
+            let mut t = self.trang_thai.borrow_mut();
+            let kq = viec(&mut t);
+            (kq, t.giu_cai_dat_mot_ngan())
+        };
+        if ve_mot_ngan {
+            self.dat_lai_hang();
+        }
+        kq
     }
 
     // ----- Background thread -----

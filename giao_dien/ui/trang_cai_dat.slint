@@ -175,10 +175,10 @@ component ChuThe inherits HorizontalLayout {
 
 // One setting as a card, its control on the right (switch, button, short choice). In a narrow
 // card a wide control would squeeze the text into a column of single words, or push the card out
-// of the page: the control then goes under the text (`doc`), as in TheDoc.
+// of the page: the control then goes under the text (`doc`).
 // Một cài đặt dạng thẻ, điều khiển ở bên phải (công tắc, nút, lựa chọn ngắn). Ở thẻ hẹp, điều
 // khiển rộng sẽ ép phần chữ thành cột mỗi dòng một từ, hoặc đẩy thẻ ra ngoài trang: khi đó điều
-// khiển xuống dưới phần chữ (`doc`), như ở TheDoc.
+// khiển xuống dưới phần chữ (`doc`).
 component The inherits Rectangle {
     in property <string> ten;
     in property <string> chu_thich;
@@ -240,47 +240,6 @@ component The inherits Rectangle {
         width: min(dk.preferred-width, root.width - Token.k3 - Token.k4);
         height: dk.preferred-height;
         dk := HorizontalLayout {
-            @children
-        }
-    }
-}
-
-// One setting as a card, its choices on a row under the text (long or many choices).
-// Một cài đặt dạng thẻ, các lựa chọn nằm thành hàng dưới phần chữ (lựa chọn dài hoặc nhiều).
-component TheDoc inherits Rectangle {
-    in property <string> ten;
-    in property <string> chu_thich;
-    in property <string> ky_hieu;
-    // Settings group the card belongs to: gives the icon chip its hue.
-    // Nhóm Cài đặt của thẻ: cho ô biểu tượng sắc của nhóm.
-    in property <int> nhom: -1;
-    in property <bool> mo;
-    in property <int> kieu_bao;
-    in property <string> chu_bao;
-    border-radius: Token.bo_the;
-    background: Token.mat;
-    border-width: Token.net;
-    border-color: Token.vien;
-    accessible-role: groupbox;
-    accessible-label: root.ten;
-    VerticalLayout {
-        padding-left: Token.k3;
-        padding-right: Token.k4;
-        padding-top: Token.k3;
-        padding-bottom: Token.k3;
-        spacing: Token.k3;
-        ChuThe {
-            ten: root.ten;
-            chu_thich: root.chu_thich;
-            ky_hieu: root.ky_hieu;
-            nhom: root.nhom;
-            kieu_bao: root.kieu_bao;
-            chu_bao: root.chu_bao;
-            mo: root.mo;
-        }
-
-        HorizontalLayout {
-            alignment: start;
             @children
         }
     }
@@ -1036,7 +995,7 @@ export component TrangCaiDat inherits Rectangle {
                 padding-left: Token.k6;
                 padding-top: Token.k5;
                 padding-bottom: Token.k8;
-                padding-right: root.gon ? Token.k4 : max(Token.k6, root.width - Token.rong_cot_cai_dat - Token.rong_noi_dung_cai_dat - Token.k6);
+                padding-right: root.gon ? Token.k4 : Token.k6;
                 spacing: Token.k1;
                 // Page header: a band in the group's soft hue, with the group's icon chip, its name and
                 // what it holds. (A flat tint: the software renderer bands a fading gradient.)
@@ -1112,7 +1071,7 @@ export component TrangCaiDat inherits Rectangle {
                         }
                     }
                 }
-                if root.hien(0, @tr("When reopened")): TheDoc {
+                if root.hien(0, @tr("When reopened")): The {
                     nhom: 0;
                     ten: @tr("When reopened");
                     ky_hieu: KyHieu.khoi_phuc;
@@ -1125,7 +1084,7 @@ export component TrangCaiDat inherits Rectangle {
                         }
                     }
                 }
-                if root.hien(0, @tr("Open new folders in")): TheDoc {
+                if root.hien(0, @tr("Open new folders in")): The {
                     nhom: 0;
                     ten: @tr("Open new folders in");
                     ky_hieu: KyHieu.them;
@@ -1174,7 +1133,7 @@ export component TrangCaiDat inherits Rectangle {
                         }
                     }
                 }
-                if root.hien(1, @tr("Background material")): TheDoc {
+                if root.hien(1, @tr("Background material")): The {
                     nhom: 1;
                     ten: @tr("Background material");
                     ky_hieu: KyHieu.hinh;
@@ -1200,7 +1159,7 @@ export component TrangCaiDat inherits Rectangle {
                         }
                     }
                 }
-                if root.hien(1, @tr("Interface scale")): TheDoc {
+                if root.hien(1, @tr("Interface scale")): The {
                     nhom: 1;
                     ten: @tr("Interface scale");
                     ky_hieu: KyHieu.phong_dai;
@@ -1213,7 +1172,7 @@ export component TrangCaiDat inherits Rectangle {
                         }
                     }
                 }
-                if root.hien(1, @tr("Density")): TheDoc {
+                if root.hien(1, @tr("Density")): The {
                     nhom: 1;
                     ten: @tr("Density");
                     ky_hieu: KyHieu.gon;
@@ -1246,7 +1205,7 @@ export component TrangCaiDat inherits Rectangle {
                 }
 
                 // ----- Files and folders / Tệp và thư mục -----
-                if root.hien(2, @tr("Default layout")): TheDoc {
+                if root.hien(2, @tr("Default layout")): The {
                     nhom: 2;
                     ten: @tr("Default layout");
                     ky_hieu: KyHieu.xem;
@@ -1455,7 +1414,7 @@ export component TrangCaiDat inherits Rectangle {
                 }
 
                 // ----- Agent -----
-                if root.hien(6, @tr("Agent panel CLI")): TheDoc {
+                if root.hien(6, @tr("Agent panel CLI")): The {
                     nhom: 6;
                     ten: @tr("Agent panel CLI");
                     ky_hieu: KyHieu.agent;
@@ -1476,7 +1435,7 @@ export component TrangCaiDat inherits Rectangle {
                     nhom: 6;
                     so: 1;
                 }
-                if root.hien(6, @tr("Starting permission level")): TheDoc {
+                if root.hien(6, @tr("Starting permission level")): The {
                     nhom: 6;
                     ten: @tr("Starting permission level");
                     ky_hieu: KyHieu.chan;

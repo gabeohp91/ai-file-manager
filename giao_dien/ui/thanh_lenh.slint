@@ -717,9 +717,12 @@ export component ThanhLenh inherits HorizontalLayout {
         horizontal-stretch: 1;
     }
 
+    // Split view is not offered on the Settings page; the space stays so the buttons do not move.
+    // Trang Cài đặt không có chia đôi; chỗ vẫn giữ để các nút bên cạnh không dịch.
     if root.gap >= 1: VerticalLayout {
         alignment: center;
         horizontal-stretch: 0;
+        visible: GD.tab[GD.tab_hien].ao != 3;
         NutBieuTuong {
             ky_hieu: KyHieu.chia_doi;
             bat: GD.chia_doi;
@@ -732,6 +735,7 @@ export component ThanhLenh inherits HorizontalLayout {
     if root.gap == 0: VerticalLayout {
         alignment: center;
         horizontal-stretch: 0;
+        visible: GD.tab[GD.tab_hien].ao != 3;
         PhanDoan {
             muc: [@tr("Single pane"), @tr("Split view")];
             chon: GD.chia_doi ? 1 : 0;

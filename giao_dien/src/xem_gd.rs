@@ -1190,6 +1190,16 @@ fn cai_ctrl_lan(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
             crate::hinh_xem::goi_ve(false);
             EventResult::Propagate
         }
+        // A key is about to reach Slint: make sure something has the keyboard focus.
+        // Sắp có phím tới Slint: bảo đảm có phần tử giữ tiêu điểm bàn phím.
+        WindowEvent::KeyboardInput { event, .. } => {
+            if event.state == ElementState::Pressed {
+                if let Some(ui) = ui_yeu.upgrade() {
+                    crate::tieu_diem::giu(&ui);
+                }
+            }
+            EventResult::Propagate
+        }
         // The Back / Forward buttons of a mouse, wherever the pointer is: like Alt+Left / Alt+Right.
         // Slint never sees them (it would only hand them to the item under the pointer).
         // Nút Lùi / Tới của chuột, con trỏ ở đâu cũng được: như Alt+Trái / Alt+Phải. Slint không

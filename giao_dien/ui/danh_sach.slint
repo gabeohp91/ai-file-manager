@@ -517,6 +517,7 @@ export component NganDanhSach inherits Rectangle {
         // Vùng danh sách.
         vung_ds := Rectangle {
             vertical-stretch: 1;
+            opacity: GD.ngan_chop == root.so ? 0 : 1;
             // Details / Compact, ungrouped.
             // Chi tiết / Gọn, không nhóm.
             khung := ListView {

@@ -825,6 +825,13 @@ export global GD {
     callback toi();
     callback len();
     callback lam_moi();
+    // Pane whose list blinks for a moment after a refresh, like File Explorer (-1: none).
+    // Ngăn có danh sách chớp một nhịp sau khi làm mới, như File Explorer (-1: không).
+    in-out property <int> ngan_chop: -1;
+    // Keyboard focus check (src/tieu_diem.rs): the probe key and whether it reached the window's keys.
+    // Dò tiêu điểm bàn phím (src/tieu_diem.rs): phím dò và nó có tới vùng phím của cửa sổ không.
+    in-out property <string> phim_do;
+    in-out property <bool> phim_toi_noi;
     callback di_toi(string);
     callback dat_loc(string);
     callback mo_loi_tat(string);

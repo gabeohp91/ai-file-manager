@@ -2,6 +2,18 @@
 
 **Tiếng Việt** · [English](#english)
 
+## 1.0.3 (2026-12-09)
+
+**Sửa lỗi**
+
+- F5 làm mới dù con trỏ đang ở đâu, kể cả trong ô nhập Agent hay ô địa chỉ (trừ lúc đang đổi tên).
+- Phím không còn mất tác dụng sau khi khung Xem trước, khung Agent hoặc Cây đóng lại.
+
+**Thay đổi**
+
+- Danh sách chớp một nhịp khi làm mới.
+- F5 làm mới cả các mục ghim ở ngăn điều hướng; ở kết quả tìm cả máy thì tìm lại.
+
 ## 1.0.2 (2026-12-08)
 
 **Mới**
@@ -30,6 +42,18 @@
 <a id="english"></a>
 
 # Changelog
+
+## 1.0.3 (2026-12-09)
+
+**Fixed**
+
+- F5 refreshes wherever the keyboard is, including the Agent prompt and the address bar (except while renaming).
+- Keys no longer stop working after the Preview pane, Agent pane or Tree closes.
+
+**Changed**
+
+- The list blinks once when refreshed.
+- F5 also refreshes the pinned items in the navigation pane, and runs a whole-PC search again.
 
 ## 1.0.2 (2026-12-08)
 

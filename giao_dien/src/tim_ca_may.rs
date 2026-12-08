@@ -731,6 +731,12 @@ pub fn dat_truy_van(bo: &BoDieuKhien, van_ban: &str) {
     bo.dong_bo();
 }
 
+/// F5 on whole-PC results: searches the same query again.
+/// F5 ở kết quả tìm cả máy: tìm lại đúng câu đó.
+pub fn tim_lai() {
+    chay_tim();
+}
+
 /// Searches the current query on a background thread; results return to the UI thread. Only one
 /// search runs at a time; queries typed meanwhile wait their turn (only the newest is searched).
 /// Tìm câu hiện tại ở luồng nền; kết quả về luồng giao diện. Mỗi lúc chỉ một

@@ -90,6 +90,10 @@ export component CuaSo inherits Window {
         }
     }
 
+    public function ve_danh_sach() {
+        vung_phim.focus();
+    }
+
     // Shortcuts that work everywhere, even while typing in an input box.
     // Phím tắt dùng được ở mọi nơi, kể cả khi đang gõ trong ô nhập.
     function phim_tat(phim: KeyEvent) -> EventResult {
@@ -101,6 +105,14 @@ export component CuaSo inherits Window {
                 return EventResult.accept;
             }
             return EventResult.reject;
+        }
+        // F5: refresh, wherever the keyboard is (not while renaming: the typed name would be lost).
+        // F5: làm mới, bàn phím đang ở đâu cũng được (trừ lúc đổi tên: sẽ mất tên đang gõ).
+        if (phim.text == Key.F5 && !phim.modifiers.control && !phim.modifiers.alt) {
+            if (!phim.repeat && GD.doi_ten_hang < 0) {
+                GD.lam_moi();
+            }
+            return EventResult.accept;
         }
         // Tabs, address bar, search box, F1, F11 (ui/dieu_huong_tt.slint).
         // Tab, ô địa chỉ, ô tìm, F1, F11 (ui/dieu_huong_tt.slint).
@@ -223,6 +235,10 @@ export component CuaSo inherits Window {
 
     vung_phim := FocusScope {
         capture-key-pressed(su_kien) => {
+            if (GD.phim_do != "" && su_kien.text == GD.phim_do) {
+                GD.phim_toi_noi = true;
+                return accept;
+            }
             root.phim_tat(su_kien)
         }
         // Keys for the list: only reach here when focus is not in an input box.
@@ -394,10 +410,6 @@ export component CuaSo inherits Window {
             }
             if (su_kien.text == Key.Backspace) {
                 GD.lui();
-                return accept;
-            }
-            if (su_kien.text == Key.F5) {
-                GD.lam_moi();
                 return accept;
             }
             if (su_kien.text == Key.Tab && GD.chia_doi) {

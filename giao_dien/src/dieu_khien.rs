@@ -1106,6 +1106,33 @@ impl BoDieuKhien {
         self.dong_bo();
     }
 
+    /// Refresh (F5, the Refresh button, right-click ▸ Refresh): the active pane or the whole-PC
+    /// results shown in it, and the navigation pane. The list blinks so the refresh can be seen.
+    /// Làm mới (F5, nút Làm mới, chuột phải ▸ Làm mới): ngăn đang hoạt động hoặc kết quả tìm cả máy
+    /// đang hiện ở đó, và ngăn điều hướng. Danh sách chớp một nhịp để thấy là đã làm mới.
+    pub fn lam_moi(&self) {
+        let (so, la_cai_dat) = {
+            let t = self.trang_thai.borrow();
+            let tab = t.tab_hien();
+            (tab.hoat_dong, tab.ngan[tab.hoat_dong].vi_tri_ao() == Some(ViTriAo::CaiDat))
+        };
+        if so == 0 && tim_ca_may::dang_hien() {
+            tim_ca_may::tim_lai();
+            self.dong_bo();
+        } else {
+            self.dieu_huong(|n| Some(n.tai_lai()));
+        }
+        self.lam_moi_ghim();
+        let Some(ui) = self.ui.upgrade().filter(|_| !la_cai_dat) else { return };
+        ui.global::<GD>().set_ngan_chop(so as i32);
+        let ui_yeu = self.ui.clone();
+        slint::Timer::single_shot(Duration::from_millis(90), move || {
+            if let Some(ui) = ui_yeu.upgrade() {
+                ui.global::<GD>().set_ngan_chop(-1);
+            }
+        });
+    }
+
     /// Reloads both panes of the current tab (after a rule changed files on disk).
     /// Tải lại cả hai ngăn của tab đang hiện (sau khi quy tắc đổi tệp trên đĩa).
     pub fn tai_lai_cac_ngan(&self) {

@@ -109,7 +109,7 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
     noi!(gd, bo, on_lui, |b| { b.dieu_huong(|n| n.lui()) });
     noi!(gd, bo, on_toi, |b| { b.dieu_huong(|n| n.toi()) });
     noi!(gd, bo, on_len, |b| { b.dieu_huong(|n| n.len()) });
-    noi!(gd, bo, on_lam_moi, |b| { b.dieu_huong(|n| Some(n.tai_lai())) });
+    noi!(gd, bo, on_lam_moi, |b| { b.lam_moi() });
     // Address bar: %VARIABLE%, shell:, UNC, files, commands (src/dia_chi.rs).
     // Ô địa chỉ: %BIẾN%, shell:, UNC, tệp, lệnh (src/dia_chi.rs).
     noi!(gd, bo, on_di_toi, |b, van_ban| { crate::dia_chi::di_toi(&b, van_ban.as_str()) });

@@ -701,6 +701,7 @@ fn go_phim(ui: &CuaSo, to_hop: &str) {
         };
         chinh = Some(phim);
     }
+    crate::tieu_diem::giu(ui);
     let cua_so = ui.window();
     for phim in &bo_tro {
         cua_so.dispatch_event(WindowEvent::KeyPressed { text: phim.clone() });

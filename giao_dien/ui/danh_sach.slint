@@ -292,10 +292,91 @@ export component NganDanhSach inherits Rectangle {
         }
     }
     changed hang_chon => {
-        self.dam_bao_thay();
+        if (GD.quet_ngan != root.so) {
+            self.dam_bao_thay();
+        }
     }
     changed chon_dong => {
-        self.dam_bao_thay();
+        if (GD.quet_ngan != root.so) {
+            self.dam_bao_thay();
+        }
+    }
+
+    // ----- Drag-select (src/quet.rs) -----
+    // ----- Quét chọn (src/quet.rs) -----
+    property <bool> dang_quet: GD.quet_ngan == root.so;
+    property <int> nhip_quet;
+    property <duration> luc_quet;
+    // A grouped row on screen and where it really is.
+    // Một dòng có nhóm đang hiện và chỗ thật của nó.
+    property <int> neo_dong: -1;
+    property <length> neo_y;
+    property <length> cuon_x: root.ds ? khung_ds.content-x : 0px;
+    property <length> cuon_y: root.ds ? 0px : root.co_nhom ? khung_nhom.content-y : root.luoi ? khung_luoi.content-y : khung.content-y;
+    // Left edge of the cells.
+    // Mép trái của các ô.
+    property <length> le_o: root.ds || root.kieu_hang ? 0px : Cot.le;
+    changed dang_quet => {
+        root.nhip_quet = 0;
+        root.neo_dong = -1;
+    }
+    // Scroll step for a mouse past an edge (faster further out).
+    // Bước cuộn khi chuột ở ngoài mép (càng xa càng nhanh).
+    pure function buoc_cuon(vi_tri: length, dai: length) -> length {
+        vi_tri < 0px ? min(-vi_tri, 120px) / 4 + 2px : vi_tri > dai ? -min(vi_tri - dai, 120px) / 4 - 2px : 0px
+    }
+    function quet_buoc() {
+        root.nhip_quet += 1;
+        GD.quet_nhip += 1;
+        // Same scroll speed however long a tick takes.
+        // Nhịp nhanh hay chậm thì tốc độ cuộn vẫn như nhau.
+        let nhanh = clamp((animation-tick() - root.luc_quet) / 16ms, 1, 12);
+        root.luc_quet = animation-tick();
+        // Grouped: the first tick only asks the rows where they are.
+        // Có nhóm: nhịp đầu chỉ hỏi các dòng đang ở đâu.
+        if (root.nhip_quet < 2) {
+            return;
+        }
+        let x = GD.quet_x2 - vung_ds.absolute-position.x;
+        let y = GD.quet_y2 - vung_ds.absolute-position.y;
+        GD.quet_den({
+            kieu: root.ds ? 1 : root.co_nhom ? 2 : 0,
+            x1: GD.quet_x1 - vung_ds.absolute-position.x - root.cuon_x - root.le_o,
+            y1: GD.quet_y1 - vung_ds.absolute-position.y - root.cuon_y,
+            x2: x - root.cuon_x - root.le_o,
+            y2: y - root.cuon_y,
+            cot: root.ds ? root.so_hang_ds : root.kieu_hang ? 1 : root.so_cot,
+            rong: root.ds ? Token.rong_cot_ds : root.rong_o,
+            cao: root.ds ? Token.cao_hang : root.kieu_hang ? root.cao_dong : root.cao_o,
+            cao_nhom: Token.cao_nhom,
+            neo_dong: root.neo_dong,
+            neo_y: root.neo_y,
+        });
+        if (GD.quet_nha) {
+            GD.xong_quet();
+            return;
+        }
+        // Past an edge: the list scrolls on.
+        // Ra ngoài mép: danh sách cuộn tiếp.
+        let dy = root.buoc_cuon(y, vung_ds.height) * nhanh;
+        if (root.ds) {
+            khung_ds.content-x = clamp(khung_ds.content-x + root.buoc_cuon(x, vung_ds.width) * nhanh, min(0px, khung_ds.width - khung_ds.content-width), 0px);
+        } else if (dy != 0px) {
+            if (root.co_nhom) {
+                khung_nhom.content-y = clamp(khung_nhom.content-y + dy, min(0px, khung_nhom.visible-height - khung_nhom.content-height), 0px);
+            } else if (root.luoi) {
+                khung_luoi.content-y = clamp(khung_luoi.content-y + dy, min(0px, khung_luoi.visible-height - khung_luoi.content-height), 0px);
+            } else {
+                khung.content-y = clamp(khung.content-y + dy, min(0px, khung.visible-height - khung.content-height), 0px);
+            }
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.dang_quet;
+        triggered => {
+            root.quet_buoc();
+        }
     }
     // Moving to another folder returns to the top of the list.
     // Sang thư mục khác thì về đầu danh sách.
@@ -347,11 +428,16 @@ export component NganDanhSach inherits Rectangle {
     // (not on the Settings page).
     // Bấm vào chỗ trống của ngăn cũng làm ngăn hoạt động; nháy đúp dưới phần đầu ngăn thì lùi lại
     // (trừ trang Cài đặt).
-    function chuot_nen(su_kien: PointerEvent, trong_ds: bool) {
+    function chuot_nen(su_kien: PointerEvent, trong_ds: bool, x: length, y: length) {
         if (su_kien.kind == PointerEventKind.down) {
             GD.kich_hoat_ngan(root.so);
             root.duoc_bam();
             if (su_kien.button == PointerEventButton.left && trong_ds && root.ngan.ao != 3) {
+                // Before bam_nen: a double-click there leaves the folder.
+                // Trước bam_nen: nháy đúp ở đó thì rời thư mục.
+                if (root.la_ds && !root.ngan.la_tim) {
+                    GD.quet_nen(root.so, x, y, su_kien.modifiers.control, su_kien.modifiers.shift);
+                }
                 GD.bam_nen(root.so, su_kien.modifiers.control || su_kien.modifiers.shift);
             }
         }
@@ -363,7 +449,7 @@ export component NganDanhSach inherits Rectangle {
     }
     TouchArea {
         pointer-event(su_kien) => {
-            root.chuot_nen(su_kien, self.absolute-position.y + self.mouse-y > tieu_de.absolute-position.y + tieu_de.height);
+            root.chuot_nen(su_kien, self.absolute-position.y + self.mouse-y > tieu_de.absolute-position.y + tieu_de.height, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
         }
     }
 
@@ -592,6 +678,13 @@ export component NganDanhSach inherits Rectangle {
                 visible: root.co_nhom;
                 for d[i] in (root.co_nhom ? root.dong : []): Rectangle {
                     height: d.la_nhom ? Token.cao_nhom : root.kieu_hang ? root.cao_dong : root.cao_o;
+                    // Drag-select asks where the rows on screen really are.
+                    // Quét chọn hỏi các dòng đang hiện thật sự ở đâu.
+                    property <int> nhip: GD.quet_nhip;
+                    changed nhip => {
+                        root.neo_dong = i;
+                        root.neo_y = self.y;
+                    }
                     if d.la_nhom: TieuDeNhom {
                         width: parent.width;
                         nhan: d.nhan;
@@ -662,6 +755,9 @@ export component NganDanhSach inherits Rectangle {
             // Chỉ dựng các cột đang thấy.
             khung_ds := Flickable {
                 visible: root.ds;
+                // A mouse drag selects, it does not pan.
+                // Kéo chuột là quét chọn, không phải đẩy danh sách.
+                mouse-drag-pan-enabled: false;
                 content-width: max(self.width, root.so_cot_ds * Token.rong_cot_ds);
                 content-height: self.height;
                 for k in (root.ds ? max(0, root.so_cot_thay_ds) : 0): TouchArea {
@@ -670,7 +766,7 @@ export component NganDanhSach inherits Rectangle {
                     width: Token.rong_cot_ds;
                     height: khung_ds.height;
                     pointer-event(su_kien) => {
-                        root.chuot_nen(su_kien, true);
+                        root.chuot_nen(su_kien, true, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                     }
                     scroll-event(su_kien) => {
                         if (su_kien.modifiers.control) {
@@ -711,6 +807,25 @@ export component NganDanhSach inherits Rectangle {
             // Settings page (tab "::{…settings}").
             // Trang Cài đặt (tab "::{…settings}").
             if root.ngan.ao == 3: TrangCaiDat { }
+
+            // Selection rectangle.
+            // Khung quét chọn.
+            if root.dang_quet && root.nhip_quet >= 2: Rectangle {
+                clip: true;
+                Rectangle {
+                    property <length> ax: GD.quet_goc_x + root.le_o + root.cuon_x;
+                    property <length> ay: GD.quet_goc_y + root.cuon_y;
+                    property <length> bx: clamp(GD.quet_x2 - vung_ds.absolute-position.x, 0px, vung_ds.width);
+                    property <length> by: clamp(GD.quet_y2 - vung_ds.absolute-position.y, 0px, vung_ds.height);
+                    x: min(self.ax, self.bx);
+                    y: min(self.ay, self.by);
+                    width: abs(self.ax - self.bx);
+                    height: abs(self.ay - self.by);
+                    background: Token.nhan.with-alpha(0.15);
+                    border-width: Token.net;
+                    border-color: Token.nhan;
+                }
+            }
 
             // Error line: the folder cannot be opened.
             // Dòng báo lỗi: thư mục không mở được.

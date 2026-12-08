@@ -50,6 +50,12 @@ fn la_bam_dup(so_ngan: i32, hang: i32, co_phim: bool) -> bool {
     dup
 }
 
+/// The last press became a drag: the next one is not the second half of a double-click.
+/// Cú nhấn vừa rồi đã thành kéo: cú sau không tính là nửa sau của một lần bấm đúp.
+pub fn quen_bam() {
+    NHAN_TRUOC.with(|n| n.set(None));
+}
+
 thread_local! {
     /// Single-click mode: the row (pane, row) pressed without Ctrl / Shift, waiting for the release.
     /// Chế độ bấm một lần: hàng (ngăn, hàng) vừa nhấn không kèm Ctrl / Shift, đang chờ nhả nút.
@@ -178,6 +184,9 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
     // Mouse click (possibly with Ctrl / Shift). Whole PC search results select only one item.
     // Bấm chuột (có thể kèm Ctrl / Shift). Kết quả tìm cả máy chỉ chọn một mục.
     noi!(gd, bo, on_bam_hang, |b, so_ngan, hang, ctrl, shift| {
+        // May become a drag-select (src/quet.rs).
+        // Có thể thành quét chọn (src/quet.rs).
+        crate::quet::nhan_hang(&b, so_ngan, hang, ctrl, shift);
         // Second click on the same item within the Windows double-click time: open the item.
         // Lần nhấn thứ hai vào cùng mục trong thời gian bấm đúp của Windows: mở mục.
         // Folder Options ▸ Single-click to open: the item opens when the button is released without

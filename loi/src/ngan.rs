@@ -1134,6 +1134,29 @@ impl Ngan {
         self.vung_chon.clear();
     }
 
+    /// Keys of the selected entries.
+    /// Khoá của các mục đang chọn.
+    pub fn khoa_dang_chon(&self) -> &HashSet<String> {
+        &self.vung_chon
+    }
+
+    /// Drag-select: the rows `hang` the rectangle touches, on top of the selection `giu` kept from
+    /// before; `dao` (Ctrl) toggles the touched rows instead of adding them.
+    /// Quét chọn: các hàng `hang` khung chạm tới, cộng với vùng chọn `giu` giữ từ trước; `dao`
+    /// (Ctrl) thì đảo các hàng chạm tới thay vì thêm.
+    pub fn chon_quet(&mut self, hang: &[usize], giu: HashSet<String>, dao: bool) {
+        self.vung_chon = giu;
+        for khoa in hang.iter().filter_map(|h| self.hien.get(*h)).map(|i| self.muc[*i as usize].khoa_chon().into_owned()) {
+            if !(dao && self.vung_chon.remove(&khoa)) {
+                self.vung_chon.insert(khoa);
+            }
+        }
+        if let Some(h) = hang.first().filter(|h| **h < self.hien.len()) {
+            self.chon = Some(*h);
+            self.neo = Some(*h);
+        }
+    }
+
     /// Invert selection (See more ▸ Invert selection): unselected displayed entries become
     /// selected, selected ones become unselected.
     /// Đảo chọn (See more ▸ Invert selection): mục đang hiện chưa chọn thì
@@ -1805,6 +1828,22 @@ mod kiem_thu {
         assert!(ngan.go_nhanh_toi("b"));
         assert_eq!(ngan.muc_chon().unwrap().ten, "bao_cao_T10.docx");
         assert!(!ngan.go_nhanh_toi("zz"));
+    }
+
+    #[test]
+    fn quet_chon_thay_them_dao() {
+        let mut ngan = ngan_mau();
+        ngan.chon_quet(&[1, 2], HashSet::new(), false);
+        assert_eq!((ngan.cac_hang_chon(), ngan.chon()), (vec![1, 2], Some(1)));
+        // Shift adds to the kept selection, Ctrl toggles; rows past the end are ignored.
+        // Shift thêm vào vùng chọn giữ lại, Ctrl đảo; hàng quá cuối thì bỏ qua.
+        let giu = ngan.khoa_dang_chon().clone();
+        ngan.chon_quet(&[2, 3, 99], giu.clone(), false);
+        assert_eq!(ngan.cac_hang_chon(), [1, 2, 3]);
+        ngan.chon_quet(&[2, 3], giu.clone(), true);
+        assert_eq!(ngan.cac_hang_chon(), [1, 3]);
+        ngan.chon_quet(&[], giu, true);
+        assert_eq!(ngan.cac_hang_chon(), [1, 2]);
     }
 
     #[test]

@@ -180,6 +180,7 @@ export component HangDanhSach inherits Rectangle {
             pointer-event(su_kien) => {
                 if (su_kien.kind == PointerEventKind.down && su_kien.button == PointerEventButton.left) {
                     GoiY.tat(self.mo_ta);
+                    GD.nhan_hang(self.absolute-position.x + self.mouse-x > ten.absolute-position.x + min(ten.width, ten.preferred-width) + Token.k1, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                     root.bam(su_kien.modifiers.control, su_kien.modifiers.shift);
                 }
                 if (su_kien.kind == PointerEventKind.up && su_kien.button == PointerEventButton.right) {
@@ -223,8 +224,7 @@ export component HangDanhSach inherits Rectangle {
                 }
             }
 
-            if !root.dang_doi_ten: Text {
-                text: root.du_lieu.ten;
+            Rectangle {
                 horizontal-stretch: 1;
                 // Keeps a readable width while other columns give way; in a pane narrower than
                 // that (split view in a small window) it follows the pane, so the name ends
@@ -233,16 +233,20 @@ export component HangDanhSach inherits Rectangle {
                 // (chia đôi trong cửa sổ nhỏ) thì theo ngăn, để tên kết thúc bằng "…" thay vì bị
                 // cắt ở mép ngăn.
                 min-width: max(Token.k6, min(Token.rong_cot_ten_min, root.width - 2 * Token.k3 - (root.o_danh_dau ? Token.k5 + Cot.cach : 0px)) - Token.co_bt_tep - Cot.cach);
-                font-size: Token.co_than;
-                color: Token.mau_ten(root.du_lieu.mau_ten);
-                vertical-alignment: center;
-                overflow: elide;
-                opacity: root.du_lieu.an ? Token.mo_an : 1;
-            }
-            if root.dang_doi_ten: VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                ODoiTen {
+                ten := Text {
+                    x: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    visible: !root.dang_doi_ten;
+                    text: root.du_lieu.ten;
+                    font-size: Token.co_than;
+                    color: Token.mau_ten(root.du_lieu.mau_ten);
+                    vertical-alignment: center;
+                    overflow: elide;
+                    opacity: root.du_lieu.an ? Token.mo_an : 1;
+                }
+                if root.dang_doi_ten: ODoiTen {
+                    width: parent.width;
                     height: Cot.buoc_hang - Token.k1;
                 }
             }
@@ -389,7 +393,10 @@ export component OLuoi inherits Rectangle {
         pointer-event(su_kien) => {
             if (su_kien.kind == PointerEventKind.down && su_kien.button == PointerEventButton.left) {
                 GoiY.tat(self.mo_ta);
-                    root.bam(su_kien.modifiers.control, su_kien.modifiers.shift);
+                // Beside the picture, or at the edges next to the name.
+                // Bên cạnh hình, hoặc ở mép cạnh tên.
+                GD.nhan_hang(abs(self.mouse-x - self.width / 2) > (self.mouse-y < root.co_hinh + Token.k2 ? root.co_hinh / 2 : self.width / 2 - Token.k2), self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                root.bam(su_kien.modifiers.control, su_kien.modifiers.shift);
             }
             if (su_kien.kind == PointerEventKind.up && su_kien.button == PointerEventButton.right) {
                 root.bam_phai();

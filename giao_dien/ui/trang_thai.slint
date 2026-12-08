@@ -104,6 +104,24 @@ export struct DongGD {
     so_o: int,
 }
 
+// Drag-select, sent by the pane (src/quet.rs). kieu: 0 rows / grid, 1 List layout, 2 grouped. Corners in
+// the list's scrolled coordinates; cot: items per row (per column in the List layout); neo: a row on screen.
+// Quét chọn, do ngăn gửi (src/quet.rs). kieu: 0 hàng / lưới, 1 kiểu Danh sách, 2 có nhóm. Các góc theo toạ
+// độ đã cuộn của danh sách; cot: số mục mỗi dòng (mỗi cột ở kiểu Danh sách); neo: một dòng đang hiện.
+export struct QuetGD {
+    kieu: int,
+    x1: length,
+    y1: length,
+    x2: length,
+    y2: length,
+    cot: int,
+    rong: length,
+    cao: length,
+    cao_nhom: length,
+    neo_dong: int,
+    neo_y: length,
+}
+
 // One step of a rule plan, for preview.
 // Một bước của kế hoạch quy tắc, để xem trước.
 export struct BuocGD {
@@ -825,6 +843,30 @@ export global GD {
     callback toi();
     callback len();
     callback lam_moi();
+    // Drag-select (src/quet.rs): pane being dragged in (-1: none), press and mouse positions in the
+    // window, start corner in list coordinates; quet_nha: released, the pane finishes it.
+    // Quét chọn (src/quet.rs): ngăn đang quét (-1: không), chỗ nhấn và chỗ chuột trong cửa sổ, góc
+    // đầu theo toạ độ danh sách; quet_nha: đã nhả, ngăn làm nốt.
+    in-out property <int> quet_ngan: -1;
+    in-out property <bool> quet_trong;
+    in-out property <bool> quet_nha;
+    in-out property <length> quet_x1;
+    in-out property <length> quet_y1;
+    in-out property <length> quet_x2;
+    in-out property <length> quet_y2;
+    in-out property <length> quet_goc_x;
+    in-out property <length> quet_goc_y;
+    in-out property <int> quet_nhip;
+    callback quet_nen(int, length, length, bool, bool);
+    callback quet_den(QuetGD);
+    callback xong_quet();
+    // A row is pressed at a window position; `trong`: on its empty part (not the icon or the name).
+    // Nhấn một hàng tại một chỗ trong cửa sổ; `trong`: vào phần trống (không phải biểu tượng hay tên).
+    public function nhan_hang(trong: bool, x: length, y: length) {
+        quet_trong = trong;
+        quet_x1 = x;
+        quet_y1 = y;
+    }
     // Pane whose list blinks for a moment after a refresh, like File Explorer (-1: none).
     // Ngăn có danh sách chớp một nhịp sau khi làm mới, như File Explorer (-1: không).
     in-out property <int> ngan_chop: -1;

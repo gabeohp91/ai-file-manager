@@ -2,6 +2,16 @@
 
 **Tiếng Việt** · [English](#english)
 
+## 1.0.4 (2026-12-09)
+
+**Mới**
+
+- Kéo chuột từ chỗ trống, hoặc từ phần trống của một hàng chưa chọn, để chọn nhiều mục, ở mọi kiểu xem của thư mục. Kéo quá mép thì danh sách tự cuộn; giữ Shift để thêm, Ctrl để đảo.
+
+**Thay đổi**
+
+- Bấm vào chỗ trống thì bỏ chọn, như File Explorer.
+
 ## 1.0.3 (2026-12-09)
 
 **Sửa lỗi**
@@ -42,6 +52,16 @@
 <a id="english"></a>
 
 # Changelog
+
+## 1.0.4 (2026-12-09)
+
+**New**
+
+- Drag the mouse from empty space, or from the empty part of a row that is not selected, to select several items, in every folder view. The list scrolls by itself past an edge; hold Shift to add, Ctrl to toggle.
+
+**Changed**
+
+- A click on empty space clears the selection, like File Explorer.
 
 ## 1.0.3 (2026-12-09)
 

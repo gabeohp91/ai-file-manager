@@ -1095,6 +1095,11 @@ unsafe extern "system" fn xu_ly(hwnd: windows_sys::Win32::Foundation::HWND, msg:
                     let (x, y) = xy();
                     if (x - x0).abs() > GetSystemMetrics(SM_CXDRAG) || (y - y0).abs() > GetSystemMetrics(SM_CYDRAG) {
                         NHAN.with(|n| n.set(None));
+                        // The press was on the empty part of a row: a drag-select (src/quet.rs).
+                        // Cú nhấn vào phần trống của hàng: là quét chọn (src/quet.rs).
+                        if !phai && crate::quet::dang_cho() {
+                            return DefSubclassProc(hwnd, msg, wparam, lparam);
+                        }
                         CHO_CHON.with(|c| c.set(None));
                         bat_dau_keo(hwnd as isize, x0, y0, phai, ngan, hang);
                         return 0;

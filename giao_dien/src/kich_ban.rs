@@ -628,6 +628,20 @@ fn thuc_hien_cu(ui: &CuaSo, bo: &BoDieuKhien, buoc: &str) -> Duration {
             _ => eprintln!("Toạ độ phải có dạng x,y"),
         },
         "the" => crate::keo_tab::thu_the(gia_tri),
+        // Drag-select "x1,y1,x2,y2" (src/quet.rs) without releasing; "quet-nha" releases.
+        // Quét chọn "x1,y1,x2,y2" (src/quet.rs) chưa nhả; "quet-nha" nhả.
+        "quet" => {
+            if let [x1, y1, x2, y2] = toa_do(gia_tri)[..] {
+                let dau = slint::LogicalPosition::new(x1, y1);
+                ui.window().dispatch_event(WindowEvent::PointerMoved { position: dau });
+                ui.window().dispatch_event(WindowEvent::PointerPressed { position: dau, button: slint::platform::PointerEventButton::Left });
+                println!("[quet] cho={} quet={}", crate::quet::dang_cho(), crate::quet::re(ui, x2, y2));
+            }
+        }
+        "quet-nha" => {
+            crate::quet::nha(bo);
+            ui.window().dispatch_event(WindowEvent::PointerReleased { position: slint::LogicalPosition::new(0.0, 0.0), button: slint::platform::PointerEventButton::Left });
+        }
         "chup" => {
             if let Err(e) = crate::chup::chup(ui, std::path::Path::new(gia_tri), None) {
                 eprintln!("{e}");

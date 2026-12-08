@@ -74,6 +74,7 @@ Press F1 (or Settings › Advanced › Keyboard shortcuts) for the full list. Mo
 | Shift+Delete | Delete permanently (asks again; **cannot be undone**) |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |
 | Ctrl+A | Select all; Ctrl+click / Shift+click add / select a range |
+| Drag from empty space | Select several items; hold Shift to add, Ctrl to toggle |
 | Ctrl+Shift+C | Copy path |
 | Alt+Enter | Properties |
 | Alt+Left / Right / Up, Backspace | Back / Forward / Up to parent; Backspace = Back |

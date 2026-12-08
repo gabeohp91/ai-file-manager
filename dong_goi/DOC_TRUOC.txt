@@ -1,4 +1,4 @@
-QUẢN LÝ TỆP 1.0.3 - BẢN DÙNG THỬ NỘI BỘ
+QUẢN LÝ TỆP 1.0.4 - BẢN DÙNG THỬ NỘI BỘ
 =======================================
 
 Bản này chỉ để dùng thử trong nội bộ, chưa phải bản phát hành. Không chuyển
@@ -9,7 +9,7 @@ cho người ngoài.
 ----------
 Có hai cách, chọn một:
 
-a) Trình cài đặt QuanLyTep-1.0.3-setup.exe (nên dùng)
+a) Trình cài đặt QuanLyTep-1.0.4-setup.exe (nên dùng)
 Nháy đúp tệp. Windows hỏi quyền quản trị (UAC) đúng một lần. Trình cài đặt đi
 từng trang, bấm Tiếp để sang trang sau:
   1. Chào mừng. Đóng Quản lý tệp nếu đang mở.
@@ -45,7 +45,7 @@ dụng > Quản lý tệp > Sửa đổi. Trình cài đặt mở trang Bảo tr
 Quản lý tệp đang mở thì bộ cài báo đóng ứng dụng trước (không tự đóng hộ).
 
 Cài không giao diện (từ cửa sổ lệnh quản trị):
-  QuanLyTep-1.0.3-setup.exe /S          (hoặc --im-lang)
+  QuanLyTep-1.0.4-setup.exe /S          (hoặc --im-lang)
 Thêm cờ khi cần:
   --thu-muc="E:\Ung dung\QuanLyTep"     nơi cài khác
   --khong-chi-muc / --chi-muc           bỏ / có chỉ mục nhanh
@@ -66,7 +66,7 @@ CẢNH BÁO SMARTSCREEN: tệp chưa ký số nên Windows có thể hiện "Win
 vệ PC của bạn". Bấm "Thông tin thêm" rồi "Vẫn chạy". Trình duyệt cũng có thể
 báo tệp tải về "không thường được tải". Chỉ chạy tệp nhận từ nguồn nội bộ.
 
-b) Bản zip QuanLyTep-1.0.3-win64.zip (không cài)
+b) Bản zip QuanLyTep-1.0.4-win64.zip (không cài)
 - Giải nén vào một thư mục riêng (ví dụ D:\QuanLyTep), rồi nháy đúp
   quanlytep.exe. Không ghi gì vào registry.
 - Bản zip không bật được mục 4 (mở thư mục bằng Quản lý tệp) và không có
@@ -323,6 +323,7 @@ Delete         Xoá vào Thùng rác     Shift+Delete   Xoá vĩnh viễn (hỏi
                KHÔNG hoàn tác được)
 Ctrl+Z / Ctrl+Y   Hoàn tác / Làm lại
 Ctrl+A         Chọn hết; Ctrl+bấm, Shift+bấm chọn thêm / chọn một đoạn
+Kéo chuột      Từ chỗ trống (hoặc phần trống của hàng): quét chọn nhiều mục
 Ctrl+Shift+C   Sao chép đường dẫn    Alt+Enter   Thuộc tính
 Alt+Trái / Phải / Lên   Lùi / Tới / Lên thư mục cha;  Backspace   Lùi
 Nháy đúp vào chỗ trống trong danh sách   Lùi

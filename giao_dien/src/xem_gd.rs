@@ -1143,6 +1143,7 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
     });
 
     crate::chon_chi_tiet::noi(ui, bo);
+    crate::quet::noi(ui, bo);
     cai_ctrl_lan(ui, bo);
 }
 
@@ -1164,6 +1165,9 @@ fn cai_ctrl_lan(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
         }
         WindowEvent::Focused(false) => {
             voi(|tt| tt.ctrl = false);
+            if let Some(bo) = b.upgrade().filter(|_| crate::quet::dang_cho()) {
+                crate::quet::dung(&bo);
+            }
             EventResult::Propagate
         }
         // Moved to a monitor with another DPI: large icons are rebuilt at the new pixel size.
@@ -1197,6 +1201,25 @@ fn cai_ctrl_lan(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
                 if let Some(ui) = ui_yeu.upgrade() {
                     crate::tieu_diem::giu(&ui);
                 }
+            }
+            EventResult::Propagate
+        }
+        // Drag-select (src/quet.rs).
+        // Quét chọn (src/quet.rs).
+        WindowEvent::CursorMoved { position, .. } if crate::quet::dang_cho() => {
+            let nhan = ui_yeu.upgrade().is_some_and(|ui| {
+                let p = position.to_logical::<f32>(f64::from(ui.window().scale_factor()));
+                crate::quet::re(&ui, p.x, p.y)
+            });
+            if nhan {
+                EventResult::PreventDefault
+            } else {
+                EventResult::Propagate
+            }
+        }
+        WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } if crate::quet::dang_cho() => {
+            if let Some(bo) = b.upgrade() {
+                crate::quet::nha(&bo);
             }
             EventResult::Propagate
         }

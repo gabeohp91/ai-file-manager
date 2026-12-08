@@ -64,6 +64,7 @@ mod phim_tat;
 mod quy_tac_gd;
 mod tham_so;
 mod ti_le;
+mod quet;
 mod tieu_diem;
 mod the_bay;
 mod tim_ca_may;

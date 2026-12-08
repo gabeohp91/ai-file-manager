@@ -74,6 +74,7 @@ Bấm F1 (hoặc Cài đặt › Nâng cao › Phím tắt) để xem đủ mọ
 | Shift+Delete | Xoá vĩnh viễn (hỏi lại; **không hoàn tác được**) |
 | Ctrl+Z / Ctrl+Y | Hoàn tác / Làm lại |
 | Ctrl+A | Chọn hết; Ctrl+bấm, Shift+bấm chọn thêm / chọn một đoạn |
+| Kéo chuột từ chỗ trống | Quét chọn nhiều mục; giữ Shift để thêm, Ctrl để đảo |
 | Ctrl+Shift+C | Sao chép đường dẫn |
 | Alt+Enter | Thuộc tính |
 | Alt+Trái / Phải / Lên, Backspace | Lùi / Tới / Lên thư mục cha; Backspace = Lùi |

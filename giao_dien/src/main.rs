@@ -74,6 +74,7 @@ mod theo_doi;
 mod tu_do;
 mod tuy_chon;
 mod xem_gd;
+mod xem_nhanh;
 
 slint::include_modules!();
 

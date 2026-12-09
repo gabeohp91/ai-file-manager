@@ -24,9 +24,11 @@ import { ThanhKeo } from "co_ban.slint";
 import { DH } from "dieu_huong_tt.slint";
 import { LopDieuHuong } from "lop_dieu_huong.slint";
 import { MenuChuotPhai } from "menu_chuot_phai.slint";
+import { KhungXemNhanh, XN, HangBangGD } from "xem_nhanh.slint";
 
 export { GD, Token, HangTep, TabGD, LoiTatGD, CongCuGD, HieuNangGD, NganGD, ManhDiaChi, XemTruocGD, MucXemGD, BuocGD, OTimGD, DongGD, CotGD, CotChonGD, TrungTenGD, MucMoiGD, TuyChonGD }
 export { AG } from "agent_tt.slint";
+export { XN, HangBangGD }
 export { GoiY }
 export { DH, MucDs, PhimTatGD } from "dieu_huong_tt.slint";
 
@@ -97,6 +99,15 @@ export component CuaSo inherits Window {
     // Shortcuts that work everywhere, even while typing in an input box.
     // Phím tắt dùng được ở mọi nơi, kể cả khi đang gõ trong ô nhập.
     function phim_tat(phim: KeyEvent) -> EventResult {
+        // Quick look is open: its own keys only (Escape closes it, even from inside the text).
+        // Đang xem nhanh: chỉ phím của nó (Escape đóng, kể cả khi đang ở trong chữ).
+        if (GD.xem_nhanh) {
+            if (phim.text == Key.Escape) {
+                GD.bat_xem_nhanh(false);
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
         // "Choose details" is open: Escape cancels it, other keys go to its filter box only.
         // Đang mở "Chọn chi tiết": Escape là huỷ, phím khác chỉ vào ô lọc của nó.
         if (GD.hien_chi_tiet_chon) {
@@ -233,6 +244,14 @@ export component CuaSo inherits Window {
         EventResult.reject
     }
 
+    // Quick look closed: the keyboard goes back to the list.
+    // Xem nhanh vừa đóng: bàn phím về lại danh sách.
+    property <bool> dang_xem_nhanh: GD.xem_nhanh;
+    changed dang_xem_nhanh => {
+        if (!self.dang_xem_nhanh) {
+            vung_phim.focus();
+        }
+    }
     vung_phim := FocusScope {
         capture-key-pressed(su_kien) => {
             if (GD.phim_do != "" && su_kien.text == GD.phim_do) {
@@ -419,6 +438,12 @@ export component CuaSo inherits Window {
             // Type letters to jump to an item whose name starts with them (diacritics-insensitive).
             // Gõ chữ để nhảy tới mục có tên bắt đầu bằng chữ đó (không phân biệt dấu).
             if (GD.go_nhanh(su_kien.text)) {
+                return accept;
+            }
+            // Space (not typing a name): quick look at the selected item (ui/xem_nhanh.slint).
+            // Phím cách (không đang gõ tên): xem nhanh mục đang chọn (ui/xem_nhanh.slint).
+            if (su_kien.text == " " && !su_kien.modifiers.control && !su_kien.modifiers.alt) {
+                GD.bat_xem_nhanh(true);
                 return accept;
             }
             reject
@@ -631,6 +656,14 @@ export component CuaSo inherits Window {
         // Name-conflict dialog when pasting / dropping / moving (src/trung_ten.rs).
         // Hộp trùng tên khi dán / thả / chuyển (src/trung_ten.rs).
         if GD.hien_trung_ten > 0: HopTrungTen { }
+        // Quick look: under the title bar, over everything else (src/xem_nhanh.rs).
+        // Xem nhanh: dưới thanh tiêu đề, trên mọi thứ khác (src/xem_nhanh.rs).
+        if GD.xem_nhanh: KhungXemNhanh {
+            x: 0;
+            y: Token.cao_tieu_de;
+            width: parent.width;
+            height: parent.height - Token.cao_tieu_de;
+        }
     }
 
     if !GD.phong_to: VienDoiKich { }

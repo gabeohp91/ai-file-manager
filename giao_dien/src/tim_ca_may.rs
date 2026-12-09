@@ -1011,6 +1011,15 @@ pub fn dong_trang_thai() -> Vec<SharedString> {
 
 /// "Preview" pane for the selected result.
 /// Khung "Xem trước" cho kết quả đang chọn.
+/// Path of the selected result when it is a file (quick look). / Đường dẫn kết quả đang chọn nếu là tệp (xem nhanh).
+pub fn duong_chon() -> Option<PathBuf> {
+    TT.with(|t| {
+        let t = t.borrow();
+        let kq = t.ket_qua.get(t.chon?)?;
+        (!kq.muc.la_thu_muc).then(|| kq.duong_dan.clone())
+    })
+}
+
 pub fn xem_truoc(hien: bool) -> Option<XemTruocGD> {
     TT.with(|t| {
         let t = t.borrow();

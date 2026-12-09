@@ -199,6 +199,15 @@ fn xem_truoc(ngan: &Ngan, hien: bool) -> XemTruocGD {
     }
 }
 
+/// Path of the single selected file (not a folder) of the pane. / Đường dẫn tệp duy nhất đang chọn (không phải thư mục) của ngăn.
+fn duong_tep_chon(ngan: &Ngan) -> Option<std::path::PathBuf> {
+    if ngan.so_chon() != 1 {
+        return None;
+    }
+    let muc = ngan.muc_chon().filter(|m| !m.la_thu_muc)?;
+    Some(muc.phu.as_ref().map(|p| p.duong.clone()).filter(|d| !d.as_os_str().is_empty()).unwrap_or_else(|| ngan.thu_muc_cua(muc).join(&muc.ten)))
+}
+
 /// "Preview" pane when multiple items are selected: item count, total size of the files.
 /// Folders do not count their contents' size (that needs walking the whole tree, possibly very slow).
 /// Khung "Xem trước" khi chọn nhiều mục: số mục, tổng dung lượng các tệp.
@@ -946,7 +955,9 @@ impl BoDieuKhien {
         if hien_tim {
             gd.set_ngan_tim(tim_ca_may::ngan_gd());
         }
-        let hien_xem = gd.get_hien_khung_phai() && gd.get_muc_khung_phai() == 0;
+        // The Preview pane is open, or quick look (src/xem_nhanh.rs) is.
+        // Khung Xem trước đang mở, hoặc đang xem nhanh (src/xem_nhanh.rs).
+        let hien_xem = (gd.get_hien_khung_phai() && gd.get_muc_khung_phai() == 0) || gd.get_xem_nhanh();
         let xem_tim = if hien_tim && tab.hoat_dong == 0 { tim_ca_may::xem_truoc(hien_xem) } else { None };
         gd.set_xem(match xem_tim {
             Some(xem) => xem,
@@ -960,6 +971,10 @@ impl BoDieuKhien {
             },
             None => xem_truoc(ngan, hien_xem),
         });
+        if gd.get_xem_nhanh() {
+            let duong = if hien_tim && tab.hoat_dong == 0 { tim_ca_may::duong_chon() } else { duong_tep_chon(ngan) };
+            crate::xem_nhanh::theo_chon(&ui, duong.as_deref());
+        }
 
         // The address bar and search box are where the user types: write them only when the core actually changed.
         // Ô địa chỉ và ô tìm là nơi người dùng gõ: chỉ ghi khi lõi thật sự đổi.

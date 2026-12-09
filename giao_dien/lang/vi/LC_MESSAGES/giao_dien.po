@@ -1306,3 +1306,72 @@ msgstr "Đã đánh dấu {}"
 
 msgid "Use the ticked details"
 msgstr "Dùng các chi tiết đã đánh dấu"
+
+msgid "Model: {}"
+msgstr "Mô hình: {}"
+
+msgid "Effort"
+msgstr "Suy luận"
+
+msgid "Effort: {}"
+msgstr "Suy luận: {}"
+
+msgid "The CLI didn't list its models (not signed in, or it couldn't be asked). Another name can be typed in Settings › Agent."
+msgstr "CLI chưa liệt kê mô hình (chưa đăng nhập, hoặc không hỏi được). Có thể gõ tên khác trong Cài đặt › Agent."
+
+msgid "More in Settings › Agent"
+msgstr "Thêm trong Cài đặt › Agent"
+
+msgid "Leave it to the CLI"
+msgstr "Để CLI tự quyết"
+
+msgid "{}% left"
+msgstr "còn {}%"
+
+msgid "Usage left: the CLI hasn't reported it yet"
+msgstr "Hạn mức: CLI chưa báo"
+
+msgid "Previous page (←)"
+msgstr "Trang trước (←)"
+
+msgid "Next page (→)"
+msgstr "Trang sau (→)"
+
+msgid "Raw"
+msgstr "Thô"
+
+msgid "Formatted"
+msgstr "Định dạng"
+
+msgid "Save"
+msgstr "Lưu"
+
+msgid "Discard changes"
+msgstr "Bỏ thay đổi"
+
+msgid "Open with its app"
+msgstr "Mở bằng ứng dụng của tệp"
+
+msgid "Close (Space, Esc)"
+msgstr "Đóng (phím cách, Esc)"
+
+msgid "{} has unsaved changes."
+msgstr "{} có thay đổi chưa lưu."
+
+msgid "Save and close"
+msgstr "Lưu rồi đóng"
+
+msgid "Close without saving"
+msgstr "Đóng, không lưu"
+
+msgid "Keep editing"
+msgstr "Sửa tiếp"
+
+msgid "Making the preview…"
+msgstr "Đang tạo hình xem trước…"
+
+msgid "Space / Esc close · ↑ ↓ other file · Ctrl+S save"
+msgstr "Cách / Esc đóng · ↑ ↓ tệp khác · Ctrl+S lưu"
+
+msgid "Space / Esc close · ← → page · ↑ ↓ other file"
+msgstr "Cách / Esc đóng · ← → lật trang · ↑ ↓ tệp khác"

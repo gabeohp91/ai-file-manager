@@ -119,6 +119,7 @@ impl Dich {
 struct Cuoc {
     chon: i32,
     ma_phien: Option<String>,
+    kho_phien: Option<String>,
     so_luot: u32,
     ban_ghi: BanGhi,
     tep_them: Vec<PathBuf>,
@@ -197,6 +198,21 @@ struct TT {
     /// Conversation ids this window ran itself.
     /// Mã các cuộc trò chuyện chính cửa sổ này đã chạy.
     ma_cua_toi: Vec<String>,
+    /// Store of the Antigravity conversation being continued (`Some("antigravity")`: the app/IDE's).
+    /// Kho của hội thoại Antigravity đang nối tiếp (`Some("antigravity")`: của app/IDE).
+    kho_phien: Option<String>,
+    /// Continue a copy (`--fork-session`): the Claude conversation is open elsewhere.
+    /// Nối tiếp bản sao (`--fork-session`): hội thoại Claude đang mở ở nơi khác.
+    tach: bool,
+    /// Conversation already told to be open elsewhere (one notice each).
+    /// Hội thoại đã báo là đang mở ở nơi khác (mỗi hội thoại báo một lần).
+    da_bao_mo: Option<String>,
+    /// Processes this window started (not "elsewhere"; waited for when just stopped).
+    /// Tiến trình chính cửa sổ này đã mở (không phải "nơi khác"; vừa dừng thì chờ chúng thoát).
+    pid_cua_toi: Vec<u32>,
+    /// The prompt just sent was held back (the conversation is open elsewhere): put it back in the box.
+    /// Câu vừa gửi bị giữ lại (hội thoại đang mở ở nơi khác): trả nó về ô nhập.
+    cau_bi_chan: bool,
     cat: Vec<(PathBuf, Cuoc)>,
     /// Folder the active pane is viewing (a real folder; `None` is a virtual location).
     /// Thư mục ngăn đang hoạt động đang xem (thư mục thật; `None` là vị trí ảo).
@@ -254,6 +270,11 @@ impl Default for TT {
             ht_goc: None,
             ht_the_he: 0,
             ma_cua_toi: Vec::new(),
+            kho_phien: None,
+            tach: false,
+            da_bao_mo: None,
+            pid_cua_toi: Vec::new(),
+            cau_bi_chan: false,
             cat: Vec::new(),
             dang_xem: None,
             so_luot: 0,
@@ -339,6 +360,8 @@ impl TT {
         let i = so_cli(noi);
         ch.no_luc = crate::cai_cli::no_luc_gui(i, ch.mo_hinh.as_deref().unwrap_or_default(), self.no_luc[i]);
         ch.tiep_tuc = self.ma_phien.clone();
+        ch.kho_agy = self.kho_phien.clone().filter(|_| noi == NoiChay::Antigravity);
+        ch.tach = self.tach && noi == NoiChay::ClaudeCode;
         if let Some(d) = &self.phien_o {
             ch.nao = d.nao.clone();
             ch.kem_nao = d.tin == Some(true);
@@ -430,7 +453,11 @@ fn tra_loi_quyen(t: &mut TT, i: usize, chon: i32) {
 /// Đóng tiến trình (giết cả cây), bỏ mọi tin còn trên đường về. Giữ mã cuộc trò chuyện.
 fn dong_phien(t: &mut TT) {
     t.the_he += 1;
-    t.phien = None;
+    if let Some(p) = t.phien.take() {
+        t.pid_cua_toi.extend(p.cac_pid());
+        let bo = t.pid_cua_toi.len().saturating_sub(64);
+        t.pid_cua_toi.drain(..bo);
+    }
 }
 
 /// Drops the conversation (CLI change, `/moi`, `/cd`).
@@ -438,6 +465,9 @@ fn dong_phien(t: &mut TT) {
 fn bo_cuoc(t: &mut TT) {
     dong_phien(t);
     t.ma_phien = None;
+    t.kho_phien = None;
+    t.tach = false;
+    t.da_bao_mo = None;
     t.so_luot = 0;
     t.xem_da_bao = None;
     t.cho_ghi_nao = false;
@@ -479,6 +509,9 @@ fn mo_phien(t: &mut TT, thu_muc: &Path, hien_lenh: bool) -> bool {
         }
         return false;
     }
+    if chan_vi_dang_mo(t) {
+        return false;
+    }
     let ch = t.cau_hinh(noi, ct, thu_muc);
     t.the_he += 1;
     let the_he = t.the_he;
@@ -487,6 +520,7 @@ fn mo_phien(t: &mut TT, thu_muc: &Path, hien_lenh: bool) -> bool {
     });
     match Phien::mo(&ch, bao) {
         Ok(p) => {
+            t.pid_cua_toi.push(p.pid());
             if hien_lenh {
                 let tieu_de = if ch.tiep_tuc.is_some() { tr("Session reopened (continued)", "Mở lại phiên (nối tiếp)") } else { tr("New session", "Phiên mới") };
                 t.ban_ghi.thong_bao(tieu_de, &format!("```\n{}\n```", ch.dong_lenh_hien()));
@@ -582,7 +616,7 @@ fn liet_ke(thu_muc: &Path) -> String {
 // ---------------------------------------------------------------- drawing
 // ---------------------------------------------------------------- vẽ
 
-fn doan_cua(md: &str) -> Vec<DoanGD> {
+pub(crate) fn doan_cua(md: &str) -> Vec<DoanGD> {
     tach_doan(md)
         .into_iter()
         .map(|d| {
@@ -780,6 +814,12 @@ fn nhan(the_he: u64, b: BaoPhien) {
             BaoPhien::SuKien(SuKien::Init { phien, mo_hinh, .. }) => {
                 if let Some(p) = phien {
                     t.ma_cua_toi.push(p.clone());
+                    // A copy that was forked has its own id now: continue that one.
+                    // Bản sao vừa tách đã có mã riêng: nối tiếp chính nó.
+                    if t.tach && t.ma_phien.as_ref() != Some(&p) {
+                        t.tach = false;
+                        t.da_bao_mo = None;
+                    }
                     t.ma_phien = Some(p);
                 }
                 if !mo_hinh.is_empty() {
@@ -996,7 +1036,7 @@ fn ve_hoi_thoai() {
     let ds: Vec<HoiThoaiGD> = voi(|t| {
         t.hoi_thoai
             .iter()
-            .map(|h| HoiThoaiGD { ten: h.ten.as_str().into(), phu: format!("{} · {}", ngay_gio(h.luc), h.noi.ten()).into(), dang_mo: t.ma_phien.as_ref() == Some(&h.ma) })
+            .map(|h| HoiThoaiGD { ten: h.ten.as_str().into(), phu: format!("{} · {}", ngay_gio(h.luc), h.nguon()).into(), dang_mo: t.ma_phien.as_ref() == Some(&h.ma) })
             .collect()
     });
     ag.set_so_hoi_thoai(ds.len() as i32);
@@ -1026,13 +1066,11 @@ pub fn mo_hoi_thoai(i: i32) {
                 t.ban_ghi.tra_loi_cu(&l.chu);
             }
         }
-        if hoi_thoai::vua_dung(&h) && !t.ma_cua_toi.contains(&h.ma) {
-            t.ban_ghi.thong_bao(
-                tr("This conversation was active moments ago", "Hội thoại này vừa có hoạt động"),
-                tr("It may still be open in another window. Continue it in one place only.", "Có thể nó đang mở ở cửa sổ khác. Chỉ nên làm tiếp ở một nơi."),
-            );
-        }
         t.ma_phien = Some(h.ma);
+        t.kho_phien = h.kho;
+        // Tells right away when it is open elsewhere (checked again before every continue).
+        // Báo ngay khi nó đang mở ở nơi khác (trước mỗi lần nối tiếp còn kiểm lại).
+        chan_vi_dang_mo(t);
         t.pha = t.pha_nghi();
     });
     ve_hoi_thoai();
@@ -1124,6 +1162,7 @@ pub fn gui_cau(cau: &str) {
 }
 
 fn gui_cli(cau: String) {
+    let cau_giu = cau.clone();
     voi(|t| {
         if t.pha == DANG_CHAY {
             t.ban_ghi.thong_bao(tr("The previous turn hasn't finished", "Lượt trước chưa xong"), tr("Wait for the turn to finish, or press Stop (Esc) and send again.", "Chờ lượt xong, hoặc bấm Dừng (Esc) rồi gửi lại."));
@@ -1134,6 +1173,12 @@ fn gui_cli(cau: String) {
             0 => cau.clone(),
             _ => format!("{cau}\n[{}]", kem.iter().map(|p| ten_muc(p)).collect::<Vec<_>>().join(", ")),
         };
+        // Open elsewhere in Antigravity: nothing is sent, the prompt goes back to the box.
+        // Đang mở ở Antigravity nơi khác: không gửi gì, câu lệnh trở về ô nhập.
+        if t.phien.is_none() && chan_vi_dang_mo(t) {
+            t.cau_bi_chan = true;
+            return;
+        }
         t.ban_ghi.nguoi(&hien);
         if t.noi().is_none() {
             t.ban_ghi.thong_bao(tr("Agent is off", "Agent đang tắt"), tr("Type `/claude` or `/anti` to turn it on, or choose in Settings › Agent.", "Gõ `/claude` hoặc `/anti` để bật, hoặc chọn trong Cài đặt › Agent."));
@@ -1213,7 +1258,84 @@ fn gui_cli(cau: String) {
             }
         }
     });
+    if voi(|t| std::mem::take(&mut t.cau_bi_chan)) {
+        if let Some(ui) = ui() {
+            ui.global::<AG>().set_nhap(cau_giu.into());
+        }
+        if let Some(b) = bo_hien_tai() {
+            b.bao(tr("Not sent: this conversation is open in Antigravity. Close it there, then send again.", "Chưa gửi: hội thoại này đang mở ở Antigravity. Hãy đóng nó ở đó rồi gửi lại."));
+        }
+    }
     ve_dinh_kem();
+}
+
+/// Before a past conversation is continued (on opening it, and before every process that resumes
+/// it): is it open somewhere else right now? Claude Code (VS Code, Antigravity IDE, a terminal):
+/// the next prompt continues a copy (`--fork-session`), the original is left alone. Antigravity
+/// (app, IDE, another agy): it is only shown here; returns true, nothing may be sent. Each
+/// conversation is told about once.
+/// Trước khi nối tiếp một hội thoại cũ (lúc mở nó, và trước mỗi tiến trình nối tiếp nó): nó có
+/// đang mở ở nơi khác ngay lúc này không? Claude Code (VS Code, Antigravity IDE, terminal): câu gửi
+/// tiếp theo nối tiếp một bản sao (`--fork-session`), bản gốc để yên. Antigravity (app, IDE, một
+/// agy khác): ở đây chỉ cho xem; trả true, không được gửi. Mỗi hội thoại báo một lần.
+fn chan_vi_dang_mo(t: &mut TT) -> bool {
+    if t.phien.is_some() {
+        return false;
+    }
+    let (Some(noi), Some(ma)) = (t.noi(), t.ma_phien.clone()) else { return false };
+    // A process of this window that was just stopped may still be closing its files.
+    // Tiến trình của cửa sổ này vừa dừng có thể còn đang đóng tệp.
+    let han = Instant::now() + std::time::Duration::from_millis(1500);
+    while t.pid_cua_toi.iter().any(|p| agent_lon::phien::con_chay(*p)) && Instant::now() < han {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    t.pid_cua_toi.retain(|p| agent_lon::phien::con_chay(*p));
+    let mo = hoi_thoai::dang_mo(noi, &ma, t.kho_phien.as_deref(), &loi::he_thong::thu_muc_nha(), &t.pid_cua_toi);
+    let bao = t.da_bao_mo.as_ref() != Some(&ma);
+    match mo {
+        None => {
+            t.tach = false;
+            t.da_bao_mo = None;
+            false
+        }
+        Some(hoi_thoai::DangMo::Claude { loi_vao, ban }) => {
+            t.tach = true;
+            if bao {
+                let o_dau = match loi_vao.as_str() {
+                    "claude-vscode" => "VS Code / Antigravity IDE".to_string(),
+                    "cli" => tr("a terminal", "một cửa sổ terminal").to_string(),
+                    s if s.starts_with("sdk") => tr("another app", "một ứng dụng khác").to_string(),
+                    "" => "Claude Code".to_string(),
+                    s => s.to_string(),
+                };
+                let lam = if ban { tr("running a turn", "đang chạy một lượt") } else { tr("open", "đang mở") };
+                t.ban_ghi.thong_bao(
+                    tr("This conversation is open elsewhere", "Hội thoại này đang mở ở nơi khác"),
+                    &loi::trf!(
+                        "Claude Code has it {} in {}. So that two writers don't split it, the next prompt continues a copy under a new id; the original stays as it is there.",
+                        "Claude Code {} nó ở {}. Để hai bên không cùng ghi làm rẽ nhánh, câu gửi tiếp theo sẽ nối tiếp một bản sao mang mã mới; bản gốc ở đó giữ nguyên.",
+                        lam,
+                        o_dau
+                    ),
+                );
+                t.da_bao_mo = Some(ma);
+            }
+            false
+        }
+        Some(hoi_thoai::DangMo::Agy) => {
+            if bao {
+                t.ban_ghi.thong_bao(
+                    tr("This conversation is open in Antigravity", "Hội thoại này đang mở ở Antigravity"),
+                    tr(
+                        "The Antigravity app, the IDE or another agy has it open. It can be read here but not continued, so that both don't write to it. Close it there, then send again; or press + New.",
+                        "App Antigravity, IDE hoặc một agy khác đang mở nó. Ở đây chỉ xem được, chưa nối tiếp, để hai bên không cùng ghi. Hãy đóng nó ở đó rồi gửi lại; hoặc bấm + Mới.",
+                    ),
+                );
+                t.da_bao_mo = Some(ma);
+            }
+            true
+        }
+    }
 }
 
 fn dang_chay_thi_bao(t: &mut TT) -> bool {
@@ -1428,6 +1550,7 @@ fn chuyen_thu_muc() {
             let cuoc = Cuoc {
                 chon: t.chon,
                 ma_phien: t.ma_phien.clone(),
+                kho_phien: t.kho_phien.clone(),
                 so_luot: t.so_luot,
                 ban_ghi: std::mem::take(&mut t.ban_ghi),
                 tep_them: t.tep_them.clone(),
@@ -1453,6 +1576,7 @@ fn chuyen_thu_muc() {
                 t.chon = c.chon;
             }
             t.ma_phien = c.ma_phien;
+            t.kho_phien = c.kho_phien;
             t.so_luot = c.so_luot;
             t.tep_them = c.tep_them;
             t.cau_cuoi = c.cau_cuoi;

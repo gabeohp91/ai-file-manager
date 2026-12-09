@@ -21,7 +21,7 @@ import { BieuTuong, KyHieu } from "bieu_tuong.slint";
 import { Chip, NutBieuTuong, NutVien, VienBao } from "co_ban.slint";
 import { GoiY } from "goi_y.slint";
 import { BuocGD, GD } from "trang_thai.slint";
-import { AG, KhoiGD, DoanGD } from "agent_tt.slint";
+import { AG, KhoiGD, DoanGD, CliGD, MoHinhGD, HanMucGD } from "agent_tt.slint";
 
 // One plan step: old name, new name (or destination), reason. Uncertain steps
 // are tinted yellow, conflicting steps red; the x button drops the step.
@@ -648,9 +648,17 @@ component VienChon inherits Rectangle {
     in property <string> goi_y;
     in property <color> mau_chu: Token.chu;
     in property <brush> nen: Token.mat;
+    // Widest the pill may grow; longer text is cut with "…" (a long model name).
+    // Độ rộng tối đa của viên; chữ dài hơn bị cắt bằng "…" (tên mô hình dài).
+    in property <length> toi_da: 100000px;
     callback bam();
     height: Token.cao_nho;
-    width: noi.preferred-width;
+    // Takes its text's width; when the row is short of room it shrinks (down to a minimum) and the
+    // text is cut with "…".
+    // Rộng theo chữ; khi hàng thiếu chỗ thì co lại (tới mức tối thiểu) và chữ bị cắt bằng "…".
+    preferred-width: min(noi.preferred-width, root.toi_da);
+    max-width: self.preferred-width;
+    min-width: min(noi.preferred-width, Token.cao_nho * 3);
     border-radius: self.height / 2;
     border-width: Token.net;
     border-color: Token.vien_dam;
@@ -662,10 +670,12 @@ component VienChon inherits Rectangle {
         padding-right: Token.k1 + Token.khe;
         spacing: Token.k1;
         Text {
+            horizontal-stretch: 1;
             text: root.chu;
             font-size: Token.co_nhan;
             color: root.mau_chu;
             vertical-alignment: center;
+            overflow: elide;
         }
 
         BieuTuong {
@@ -849,6 +859,28 @@ component NoiDungAgent inherits VerticalLayout {
     property <brush> nen_quyen: AG.quyen == 0 ? Token.tot_nhat : AG.quyen == 1 ? Token.luu_y_nhat : Token.nguy_nhat;
     property <string> ten_quyen: AG.quyen == 0 ? @tr("Read-only") : AG.quyen == 1 ? @tr("Edit files") : @tr("Full access");
     property <bool> dang_chay: AG.pha == 2 || AG.pha == 4;
+    // The CLI in use as Settings › Agent knows it: models it offers, limits left, model and
+    // reasoning level chosen for it (src/cai_cli.rs). Only Claude Code (0) and Antigravity (1).
+    // CLI đang dùng như Cài đặt › Agent biết về nó: mô hình nó cho chọn, hạn mức còn lại, mô hình
+    // và mức suy luận đã chọn cho nó (src/cai_cli.rs). Chỉ có Claude Code (0) và Antigravity (1).
+    property <bool> co_cli: (AG.chon == 0 && AG.co_claude) || (AG.chon == 1 && AG.co_agy);
+    property <CliGD> c: AG.cli[AG.chon];
+    property <[MoHinhGD]> ds_mo_hinh: AG.chon == 0 ? AG.mo_hinh_0 : AG.mo_hinh_1;
+    property <[HanMucGD]> ds_han_muc: AG.chon == 0 ? AG.han_muc_0 : AG.chon == 1 ? AG.han_muc_1 : [];
+    property <[string]> ten_no_luc: [@tr("Default"), @tr("Low"), @tr("Medium"), @tr("High"), @tr("Extra high"), @tr("Max")];
+    // Asks the CLI about itself (models, limits) when the pane opens and after each turn; Rust
+    // waits at least three minutes between two asks.
+    // Hỏi CLI về chính nó (mô hình, hạn mức) khi khung mở và sau mỗi lượt; Rust nghỉ ít nhất
+    // ba phút giữa hai lần hỏi.
+    property <int> pha_ag: AG.pha;
+    init => {
+        AG.lenh_cli("do", AG.chon);
+    }
+    changed pha_ag => {
+        if (self.pha_ag == 3) {
+            AG.lenh_cli("do", AG.chon);
+        }
+    }
     spacing: Token.k2;
 
     // ----- Pane header -----
@@ -990,7 +1022,11 @@ component NoiDungAgent inherits VerticalLayout {
             }
         }
 
-        VerticalLayout {
+        // Model and reasoning level of the CLI in use, chosen right here (same as Settings › Agent;
+        // applies from the next prompt, the conversation continues).
+        // Mô hình và mức suy luận của CLI đang dùng, chọn ngay tại đây (giống Cài đặt › Agent; áp từ
+        // câu gửi tiếp theo, hội thoại vẫn nối tiếp).
+        if !root.co_cli: VerticalLayout {
             alignment: center;
             Text {
                 text: AG.mo_hinh != "" ? AG.mo_hinh : @tr("default model");
@@ -998,6 +1034,167 @@ component NoiDungAgent inherits VerticalLayout {
                 color: Token.chu_3;
                 overflow: elide;
             }
+        }
+        if root.co_cli: cum := HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: Token.k2;
+            nut_mo_hinh := VienChon {
+                horizontal-stretch: 1;
+                toi_da: Token.rong_bang_chon * 0.75;
+                chu: AG.mo_hinh != "" ? AG.mo_hinh : @tr("default model");
+                goi_y: @tr("Model: {}", root.c.ten_mo_hinh);
+                bam => {
+                    bang_mo_hinh.show();
+                }
+            }
+
+            nut_no_luc := VienChon {
+                chu: root.c.no_luc == 0 ? @tr("Effort") : @tr("Effort: {}", root.ten_no_luc[root.c.no_luc]);
+                goi_y: root.c.chu_no_luc != "" ? root.c.chu_no_luc : @tr("Reasoning effort");
+                bam => {
+                    bang_no_luc.show();
+                }
+            }
+
+            bang_mo_hinh := PopupWindow {
+                x: max(-cum.x, min(nut_mo_hinh.x, root.width - cum.x - self.width));
+                y: nut_mo_hinh.y + nut_mo_hinh.height + Token.k1;
+                width: Token.rong_bang_chon * 1.25;
+                Rectangle {
+                    border-radius: Token.bo_the;
+                    background: Token.mat;
+                    border-width: Token.net;
+                    border-color: Token.vien;
+                    drop-shadow-color: Token.bong;
+                    drop-shadow-offset-y: Token.bong_y;
+                    drop-shadow-blur: Token.bong_mo;
+                    VerticalLayout {
+                        padding: Token.k1;
+                        for m in root.ds_mo_hinh: MucChon {
+                            chu: m.ten;
+                            mo_ta: m.mo_ta != "" ? m.mo_ta : m.ma != m.ten ? m.ma : "";
+                            chon: m.ma == root.c.mo_hinh_chon;
+                            bam => {
+                                AG.dat_mo_hinh(AG.chon, m.ma);
+                            }
+                        }
+                        if root.ds_mo_hinh.length <= 1: Text {
+                            text: root.c.dang_hoi ? @tr("Asking the CLI for its models…") : @tr("The CLI didn't list its models (not signed in, or it couldn't be asked). Another name can be typed in Settings › Agent.");
+                            font-size: Token.co_nhan;
+                            color: Token.chu_3;
+                            wrap: word-wrap;
+                        }
+                        MucChon {
+                            chu: @tr("More in Settings › Agent");
+                            mau: Token.nhan;
+                            bam => {
+                                AG.lenh_cli("mo_cai_dat", AG.chon);
+                            }
+                        }
+                    }
+                }
+            }
+
+            bang_no_luc := PopupWindow {
+                x: max(-cum.x, min(nut_no_luc.x, root.width - cum.x - self.width));
+                y: nut_no_luc.y + nut_no_luc.height + Token.k1;
+                width: Token.rong_bang_chon;
+                Rectangle {
+                    border-radius: Token.bo_the;
+                    background: Token.mat;
+                    border-width: Token.net;
+                    border-color: Token.vien;
+                    drop-shadow-color: Token.bong;
+                    drop-shadow-offset-y: Token.bong_y;
+                    drop-shadow-blur: Token.bong_mo;
+                    VerticalLayout {
+                        padding: Token.k1;
+                        for ten[i] in root.ten_no_luc: MucChon {
+                            chu: ten;
+                            mo_ta: i == 0 ? @tr("Leave it to the CLI") : "";
+                            chon: root.c.no_luc == i;
+                            bam => {
+                                AG.dat_no_luc(AG.chon, i);
+                            }
+                        }
+                        if root.c.chu_no_luc != "": VerticalLayout {
+                            padding: Token.k2;
+                            padding-left: Token.k2 + Token.k4 + Token.k2;
+                            Text {
+                                text: root.c.chu_no_luc;
+                                font-size: Token.co_nhan;
+                                color: Token.chu_3;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // What is left of the plan's limits for the CLI in use; hover shows when it resets, a click
+    // asks the CLI again.
+    // Hạn mức còn lại của gói cho CLI đang dùng; rê chuột xem lúc tính lại, bấm để hỏi lại CLI.
+    if root.co_cli: HorizontalLayout {
+        spacing: Token.k3;
+        for h in root.ds_han_muc: Rectangle {
+            horizontal-stretch: 1;
+            height: o_hm.preferred-height;
+            accessible-role: progress-indicator;
+            accessible-label: h.ten;
+            accessible-value: h.chu;
+            o_hm := VerticalLayout {
+                spacing: Token.khe;
+                HorizontalLayout {
+                    spacing: Token.k1;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: h.ten;
+                        font-size: Token.co_nhan;
+                        color: Token.chu_2;
+                        overflow: elide;
+                    }
+
+                    Text {
+                        text: @tr("{}% left", round(h.con_lai * 100));
+                        font-size: Token.co_nhan;
+                        font-weight: Token.dam;
+                        color: h.con_lai <= 0.1 ? Token.nguy : h.con_lai <= 0.25 ? Token.luu_y : Token.chu;
+                    }
+                }
+
+                Rectangle {
+                    height: Token.k1;
+                    border-radius: self.height / 2;
+                    background: Token.mat_3;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * clamp(h.con_lai, 0, 1);
+                        border-radius: parent.border-radius;
+                        background: h.con_lai <= 0.1 ? Token.nguy : h.con_lai <= 0.25 ? Token.luu_y : Token.tot;
+                    }
+                }
+            }
+
+            TouchArea {
+                clicked => {
+                    AG.lenh_cli("do_lai", AG.chon);
+                }
+                changed has-hover => {
+                    if (self.has-hover) {
+                        GoiY.bat(h.ten + ": " + h.chu, parent.absolute-position.x + parent.width / 2, parent.absolute-position.y + parent.height);
+                    } else {
+                        GoiY.tat(h.ten + ": " + h.chu);
+                    }
+                }
+            }
+        }
+        if root.ds_han_muc.length == 0: Text {
+            text: root.c.dang_hoi ? @tr("Asking the CLI…") : @tr("Usage left: the CLI hasn't reported it yet");
+            font-size: Token.co_nhan;
+            color: Token.chu_3;
+            overflow: elide;
         }
     }
 

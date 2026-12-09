@@ -1041,5 +1041,9 @@ export global GD {
     // Turns the pages of the previewed document (+1, -1…).
     // Lật trang của tài liệu đang xem trước (+1, -1…).
     callback lat_trang(int);
+    // Quick look (Space on the selected item, ui/xem_nhanh.slint) is open; bat_xem_nhanh(on / off).
+    // Xem nhanh (phím cách trên mục đang chọn, ui/xem_nhanh.slint) đang mở; bat_xem_nhanh(bật / tắt).
+    in-out property <bool> xem_nhanh;
+    callback bat_xem_nhanh(bool);
     callback menu_tab(int);
 }

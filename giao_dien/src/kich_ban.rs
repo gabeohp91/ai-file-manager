@@ -711,6 +711,7 @@ fn go_phim(ui: &CuaSo, to_hop: &str) {
             "f4" => Key::F4.into(),
             "f11" => Key::F11.into(),
             "delete" => Key::Delete.into(),
+            "space" => " ".into(),
             khac => khac.into(),
         };
         chinh = Some(phim);

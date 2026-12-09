@@ -515,7 +515,10 @@ fn main() {
             None => Muc::ToanQuyen,
         }
     };
-    let phien = co_sau(if claude { "--resume" } else { "--conversation" }).unwrap_or_else(|| format!("gia-{}", std::process::id()));
+    // `--fork-session` (Claude) continues a copy under a new id, like the real CLI.
+    // `--fork-session` (Claude) nối tiếp một bản sao mang mã mới, như CLI thật.
+    let tach = claude && args.iter().any(|a| a == "--fork-session");
+    let phien = co_sau(if claude { "--resume" } else { "--conversation" }).filter(|_| !tach).unwrap_or_else(|| format!("gia-{}", std::process::id()));
     let mut g = Gia { claude, muc, phien, so_tin: 0, args: args.clone() };
     if !claude {
         g.init();

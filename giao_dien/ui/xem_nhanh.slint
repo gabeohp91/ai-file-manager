@@ -1,0 +1,554 @@
+// "Quick look" (Space on a selected item, src/xem_nhanh.rs): a large sheet over the window showing the
+// whole item. Pictures and documents (Word, Excel, PowerPoint, PDF…) use the same drawing as the
+// Preview pane, at the size of the sheet, pages turned with ← / →. Text files are read in full; .txt,
+// .md and .csv can be edited here, in two views: Raw (the text itself, editable) and Formatted
+// (Markdown laid out, CSV as a table, plain text wrapped for reading).
+// Keys: Space / Esc close (when not typing in the text), ← / → pages, ↑ / ↓ the item before / after,
+// Ctrl+S saves.
+// "Xem nhanh" (phím cách trên mục đang chọn, src/xem_nhanh.rs): một tấm lớn phủ cửa sổ, hiện trọn
+// mục. Hình và tài liệu (Word, Excel, PowerPoint, PDF…) dùng đúng cách vẽ của khung Xem trước, theo
+// cỡ của tấm, lật trang bằng ← / →. Tệp chữ đọc trọn; .txt, .md và .csv sửa được ngay tại đây, với
+// hai chế độ: Thô (chính chữ trong tệp, sửa được) và Định dạng (Markdown đã dàn, CSV thành bảng,
+// chữ thường xuống dòng cho dễ đọc).
+// Phím: cách / Esc đóng (khi không đang gõ trong chữ), ← / → lật trang, ↑ / ↓ mục trước / sau,
+// Ctrl+S lưu.
+
+import { ScrollView, TextEdit } from "std-widgets.slint";
+import { Token } from "token.slint";
+import { BieuTuong, KyHieu } from "bieu_tuong.slint";
+import { NutBieuTuong, NutVien } from "co_ban.slint";
+import { PhanDoan } from "phan_doan.slint";
+import { GD } from "trang_thai.slint";
+import { DoanGD } from "agent_tt.slint";
+
+// One row of a CSV table. / Một hàng của bảng CSV.
+export struct HangBangGD {
+    o: [string],
+}
+
+export global XN {
+    // ----- Set by Rust -----
+    // ----- Do Rust đặt -----
+    // Text loaded: 0 none (the sheet shows the picture / page / list of the Preview pane), 1 .txt,
+    // 2 .md, 3 .csv / .tsv, 4 another text file (read-only).
+    // Chữ đã nạp: 0 không có (tấm hiện hình / trang / danh sách của khung Xem trước), 1 .txt, 2 .md,
+    // 3 .csv / .tsv, 4 tệp chữ khác (chỉ xem).
+    in property <int> loai;
+    in property <bool> chi_doc;
+    // Formatted view: Markdown segments; CSV rows (the first one is the header) and column widths (px).
+    // Chế độ định dạng: các đoạn Markdown; các hàng CSV (hàng đầu là tiêu đề) và bề rộng cột (px).
+    in property <[DoanGD]> doan;
+    in property <[HangBangGD]> bang;
+    in property <[int]> rong_cot;
+    in property <string> chu_bang;
+    // Note above the content (saved, changed on disk, read-only because…). kieu_bao: 0 info, 1 caution, 2 error.
+    // Dòng báo trên nội dung (đã lưu, đổi trên đĩa, chỉ xem vì…). kieu_bao: 0 tin, 1 lưu ý, 2 lỗi.
+    in property <string> thong_bao;
+    in property <int> kieu_bao;
+    // Closing with unsaved changes: ask first.
+    // Đóng khi còn thay đổi chưa lưu: hỏi trước.
+    in property <bool> hoi_dong;
+
+    // ----- Shared with Rust -----
+    // ----- Dùng chung với Rust -----
+    // The text (raw); `doi`: edited since loaded or saved. `che_do`: 0 raw, 1 formatted.
+    // Chữ (thô); `doi`: đã sửa từ lúc nạp hay lưu. `che_do`: 0 thô, 1 định dạng.
+    in-out property <string> chu;
+    in-out property <bool> doi;
+    in-out property <int> che_do;
+
+    callback luu();
+    callback luu_dong();
+    callback bo_thay_doi();
+    callback doi_che_do(int);
+}
+
+component Bao inherits Rectangle {
+    in property <string> chu;
+    in property <int> kieu;
+    border-radius: Token.bo_28;
+    background: kieu == 2 ? Token.nguy_nhat : kieu == 1 ? Token.luu_y_nhat : Token.nhan_nhat;
+    height: noi.preferred-height;
+    noi := HorizontalLayout {
+        padding: Token.k2;
+        padding-left: Token.k3;
+        Text {
+            text: root.chu;
+            font-size: Token.co_nhan;
+            color: root.kieu == 2 ? Token.nguy : Token.chu;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component KhungXemNhanh inherits Rectangle {
+    property <bool> co_chu: XN.loai > 0;
+    property <bool> sua_duoc: XN.loai >= 1 && XN.loai <= 3 && !XN.chi_doc;
+    background: #00000080;
+
+    // Click outside the sheet: close. / Bấm ra ngoài tấm: đóng.
+    TouchArea {
+        clicked => {
+            GD.bat_xem_nhanh(false);
+        }
+    }
+
+    phim := FocusScope {
+        x: Token.k6;
+        y: Token.k6;
+        width: root.width - 2 * Token.k6;
+        height: root.height - 2 * Token.k6;
+        init => {
+            self.focus();
+        }
+        key-pressed(e) => {
+            if (e.modifiers.control && (e.text == "s" || e.text == "S")) {
+                if (root.sua_duoc && XN.doi) {
+                    XN.luu();
+                }
+                return accept;
+            }
+            if (e.modifiers.control || e.modifiers.alt) {
+                return reject;
+            }
+            // Typing in the text: Space and arrows belong to the text box.
+            // Đang gõ trong chữ: phím cách và mũi tên thuộc về ô chữ.
+            if (!self.has-focus) {
+                return reject;
+            }
+            if (e.text == Key.Escape || e.text == " ") {
+                GD.bat_xem_nhanh(false);
+                return accept;
+            }
+            if (e.text == Key.LeftArrow && GD.xem.so_trang > 1) {
+                GD.lat_trang(-1);
+                return accept;
+            }
+            if (e.text == Key.RightArrow && GD.xem.so_trang > 1) {
+                GD.lat_trang(1);
+                return accept;
+            }
+            if (e.text == Key.UpArrow) {
+                GD.doi_chon(-1);
+                return accept;
+            }
+            if (e.text == Key.DownArrow) {
+                GD.doi_chon(1);
+                return accept;
+            }
+            reject
+        }
+
+        tam := Rectangle {
+            border-radius: Token.bo_tam;
+            background: Token.mat;
+            border-width: Token.net;
+            border-color: Token.vien;
+            drop-shadow-color: Token.bong;
+            drop-shadow-offset-y: Token.bong_y;
+            drop-shadow-blur: Token.bong_mo;
+            clip: true;
+            // Swallows clicks so they don't reach the backdrop.
+            // Nuốt cú bấm để không lọt xuống nền.
+            TouchArea {
+                clicked => {
+                    phim.focus();
+                }
+            }
+
+            VerticalLayout {
+                padding: Token.k3;
+                padding-left: Token.k4;
+                spacing: Token.k2;
+
+                // ----- Header -----
+                // ----- Đầu tấm -----
+                HorizontalLayout {
+                    spacing: Token.k2;
+                    height: Token.cao_nut;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            width: Token.co_bt * 1.5;
+                            height: Token.co_bt * 1.5;
+                            source: GD.xem.bieu_tuong;
+                        }
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: (XN.doi ? "● " : "") + (GD.xem.co_chon ? GD.xem.ten : GD.xem.so_chon > 1 ? @tr("{n} item selected" | "{n} items selected" % GD.xem.so_chon) : GD.xem.thu_muc);
+                        font-size: Token.co_than;
+                        font-weight: Token.dam;
+                        color: Token.chu;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    if GD.xem.so_trang > 1 && !root.co_chu: HorizontalLayout {
+                        spacing: Token.k1;
+                        NutBieuTuong {
+                            ky_hieu: KyHieu.trai_nho;
+                            goi_y: @tr("Previous page (←)");
+                            mo: GD.xem.trang <= 1;
+                            bam => {
+                                GD.lat_trang(-1);
+                            }
+                        }
+
+                        Text {
+                            text: GD.xem.ten_trang == "" ? GD.xem.trang + " / " + GD.xem.so_trang : GD.xem.ten_trang + "  ·  " + GD.xem.trang + " / " + GD.xem.so_trang;
+                            font-size: Token.co_nut;
+                            color: Token.chu_2;
+                            vertical-alignment: center;
+                        }
+
+                        NutBieuTuong {
+                            ky_hieu: KyHieu.phai_nho;
+                            goi_y: @tr("Next page (→)");
+                            mo: GD.xem.trang >= GD.xem.so_trang;
+                            bam => {
+                                GD.lat_trang(1);
+                            }
+                        }
+                    }
+
+                    if root.co_chu: PhanDoan {
+                        muc: [@tr("Raw"), @tr("Formatted")];
+                        chon: XN.che_do;
+                        doi(i) => {
+                            XN.doi_che_do(i);
+                        }
+                    }
+
+                    if root.sua_duoc && XN.doi: NutVien {
+                        chu: @tr("Save");
+                        kieu: 0;
+                        goi_y: "Ctrl+S";
+                        bam => {
+                            XN.luu();
+                        }
+                    }
+                    if root.sua_duoc && XN.doi: NutVien {
+                        chu: @tr("Discard changes");
+                        bam => {
+                            XN.bo_thay_doi();
+                        }
+                    }
+                    if GD.xem.co_chon: NutVien {
+                        chu: @tr("Open");
+                        goi_y: @tr("Open with its app");
+                        bam => {
+                            GD.mo_chon();
+                        }
+                    }
+                    NutBieuTuong {
+                        ky_hieu: KyHieu.dong;
+                        goi_y: @tr("Close (Space, Esc)");
+                        bam => {
+                            GD.bat_xem_nhanh(false);
+                        }
+                    }
+                }
+
+                if XN.hoi_dong: Rectangle {
+                    border-radius: Token.bo_28;
+                    background: Token.luu_y_nhat;
+                    height: hoi.preferred-height;
+                    hoi := HorizontalLayout {
+                        padding: Token.k2;
+                        padding-left: Token.k3;
+                        spacing: Token.k2;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: @tr("{} has unsaved changes.", GD.xem.ten);
+                            font-size: Token.co_nut;
+                            color: Token.chu;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+
+                        NutVien {
+                            chu: @tr("Save and close");
+                            kieu: 0;
+                            bam => {
+                                XN.luu_dong();
+                            }
+                        }
+
+                        NutVien {
+                            chu: @tr("Close without saving");
+                            kieu: 2;
+                            bam => {
+                                XN.bo_thay_doi();
+                                GD.bat_xem_nhanh(false);
+                            }
+                        }
+
+                        NutVien {
+                            chu: @tr("Keep editing");
+                            bam => {
+                                GD.bat_xem_nhanh(true);
+                            }
+                        }
+                    }
+                }
+
+                if XN.thong_bao != "": Bao {
+                    chu: XN.thong_bao;
+                    kieu: XN.kieu_bao;
+                }
+
+                // ----- Content -----
+                // ----- Nội dung -----
+                than := Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: Token.bo_28;
+                    background: Token.nen;
+                    clip: true;
+                    // The picture / page is drawn for exactly this box (the software renderer does not smooth).
+                    // Hình / trang được vẽ đúng cỡ ô này (bộ vẽ phần mềm không làm mịn).
+                    property <int> o_rong: round(self.width / 1phx);
+                    property <int> o_cao: round(self.height / 1phx);
+                    init => {
+                        GD.dat_o_xem(self.o_rong, self.o_cao, self.o_cao);
+                    }
+                    changed o_rong => {
+                        GD.dat_o_xem(self.o_rong, self.o_cao, self.o_cao);
+                    }
+                    changed o_cao => {
+                        GD.dat_o_xem(self.o_rong, self.o_cao, self.o_cao);
+                    }
+
+                    // Raw text: editable for .txt, .md, .csv.
+                    // Chữ thô: sửa được với .txt, .md, .csv.
+                    if root.co_chu && XN.che_do == 0: TextEdit {
+                        width: parent.width;
+                        height: parent.height;
+                        text <=> XN.chu;
+                        read-only: !root.sua_duoc;
+                        wrap: word-wrap;
+                        font-size: Token.co_nut;
+                        edited(t) => {
+                            XN.doi = true;
+                        }
+                    }
+
+                    // Formatted Markdown. / Markdown đã dàn.
+                    if root.co_chu && XN.che_do == 1 && XN.loai == 2: ScrollView {
+                        width: parent.width;
+                        height: parent.height;
+                        VerticalLayout {
+                            alignment: start;
+                            padding: Token.k4;
+                            spacing: Token.k3;
+                            for d in XN.doan: VerticalLayout {
+                                if !d.ma: StyledText {
+                                    text: d.chu;
+                                    default-color: Token.chu;
+                                    default-font-size: Token.co_than;
+                                    default-font-family: Token.phong_chu;
+                                    link-color: Token.nhan;
+                                    selectable: true;
+                                    selection-background-color: Token.boi_den;
+                                    selection-foreground-color: Token.chu;
+                                }
+                                if d.ma: Rectangle {
+                                    border-radius: Token.bo_28;
+                                    background: Token.mat_3;
+                                    VerticalLayout {
+                                        padding: Token.k3;
+                                        Text {
+                                            text: d.tho;
+                                            font-family: Token.phong_ma;
+                                            font-size: Token.co_nut;
+                                            color: Token.chu;
+                                            wrap: char-wrap;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // CSV as a table: first row is the header. / CSV thành bảng: hàng đầu là tiêu đề.
+                    if root.co_chu && XN.che_do == 1 && XN.loai == 3: VerticalLayout {
+                        width: parent.width;
+                        height: parent.height;
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                alignment: start;
+                                padding: Token.k2;
+                                for h[i] in XN.bang: Rectangle {
+                                    background: i == 0 ? Token.mat_3 : Math.mod(i, 2) == 0 ? Token.mat_2 : Token.trong;
+                                    HorizontalLayout {
+                                        alignment: start;
+                                        for o[j] in h.o: Rectangle {
+                                            width: XN.rong_cot[j] * 1px;
+                                            height: Token.cao_nho + Token.k1;
+                                            border-width: Token.net / 2;
+                                            border-color: Token.vien;
+                                            Text {
+                                                x: Token.k2;
+                                                width: parent.width - 2 * Token.k2;
+                                                text: o;
+                                                font-size: Token.co_nhan;
+                                                font-weight: i == 0 ? Token.dam : Token.thuong;
+                                                color: Token.chu;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if XN.chu_bang != "": HorizontalLayout {
+                            padding-left: Token.k3;
+                            padding-bottom: Token.k2;
+                            Text {
+                                text: XN.chu_bang;
+                                font-size: Token.co_nhan;
+                                color: Token.chu_3;
+                            }
+                        }
+                    }
+
+                    // Plain text for reading. / Chữ thường để đọc.
+                    if root.co_chu && XN.che_do == 1 && (XN.loai == 1 || XN.loai == 4): ScrollView {
+                        width: parent.width;
+                        height: parent.height;
+                        VerticalLayout {
+                            alignment: start;
+                            padding: Token.k4;
+                            Text {
+                                text: XN.chu;
+                                font-size: Token.co_than;
+                                color: Token.chu;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // Picture or page of the item. / Hình hoặc trang của mục.
+                    if !root.co_chu && GD.xem.co_chon && GD.xem.co_hinh: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: GD.xem.hinh;
+                        image-fit: contain;
+                        accessible-role: image;
+                        accessible-label: @tr("Preview of {}", GD.xem.ten);
+                    }
+                    if !root.co_chu && GD.xem.so_trang > 1: TouchArea {
+                        scroll-event(e) => {
+                            if (e.delta-y < 0px && GD.xem.trang < GD.xem.so_trang) {
+                                GD.lat_trang(1);
+                                return accept;
+                            }
+                            if (e.delta-y > 0px && GD.xem.trang > 1) {
+                                GD.lat_trang(-1);
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+
+                    // Text of a file that is not editable here (old Office files…), entries of a zip / folder.
+                    // Chữ của tệp không sửa ở đây (tệp Office cũ…), mục trong zip / thư mục.
+                    if !root.co_chu && !GD.xem.co_hinh && GD.xem.chu != "": ScrollView {
+                        width: parent.width;
+                        height: parent.height;
+                        VerticalLayout {
+                            alignment: start;
+                            padding: Token.k4;
+                            Text {
+                                text: GD.xem.chu;
+                                font-size: Token.co_than;
+                                color: Token.chu;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    if !root.co_chu && !GD.xem.co_hinh && GD.xem.chu == "" && GD.xem.cac_muc.length > 0: ScrollView {
+                        width: parent.width;
+                        height: parent.height;
+                        VerticalLayout {
+                            alignment: start;
+                            padding: Token.k3;
+                            for m in GD.xem.cac_muc: HorizontalLayout {
+                                height: Token.cao_nut;
+                                spacing: Token.k2;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Image {
+                                        width: Token.co_bt;
+                                        height: Token.co_bt;
+                                        source: m.hinh;
+                                    }
+                                }
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: m.ten;
+                                    font-size: Token.co_nut;
+                                    color: Token.chu;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+
+                                Text {
+                                    text: m.phu;
+                                    font-size: Token.co_nhan;
+                                    color: Token.chu_3;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    if !root.co_chu && !GD.xem.co_hinh && GD.xem.chu == "" && GD.xem.cac_muc.length == 0: VerticalLayout {
+                        alignment: center;
+                        spacing: Token.k3;
+                        HorizontalLayout {
+                            alignment: center;
+                            Image {
+                                width: 96px;
+                                height: 96px;
+                                source: GD.xem.bieu_tuong;
+                            }
+                        }
+
+                        Text {
+                            text: GD.xem.dang_tao ? @tr("Making the preview…") : GD.xem.chu_them != "" ? GD.xem.chu_them : GD.xem.chu_hinh;
+                            font-size: Token.co_nut;
+                            color: Token.chu_2;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                // ----- Footer -----
+                // ----- Chân tấm -----
+                HorizontalLayout {
+                    spacing: Token.k3;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: GD.xem.co_chon ? GD.xem.loai + "  ·  " + (GD.xem.kich_thuoc == "" ? "—" : GD.xem.kich_thuoc) + "  ·  " + GD.xem.ngay : "";
+                        font-size: Token.co_nhan;
+                        color: Token.chu_3;
+                        overflow: elide;
+                    }
+
+                    Text {
+                        text: root.sua_duoc ? @tr("Space / Esc close · ↑ ↓ other file · Ctrl+S save") : @tr("Space / Esc close · ← → page · ↑ ↓ other file");
+                        font-size: Token.co_nhan;
+                        color: Token.chu_3;
+                    }
+                }
+            }
+        }
+    }
+
+}

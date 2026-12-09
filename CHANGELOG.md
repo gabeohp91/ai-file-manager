@@ -2,6 +2,15 @@
 
 **Tiếng Việt** · [English](#english)
 
+## 1.1.0 (2026-12-09)
+
+**Mới**
+
+- Xem nhanh: chọn một tệp rồi bấm phím cách để xem trọn tệp trên một tấm lớn. Word, Excel, PowerPoint, PDF và hình hiện theo cỡ tấm, lật trang bằng ← →; ↑ ↓ sang tệp trước hay sau; phím cách hoặc Esc để đóng.
+- Sửa tệp .txt, .md, .csv ngay trong Xem nhanh, với hai chế độ Thô và Định dạng (Markdown được dàn, CSV thành bảng). Ctrl+S để lưu; đóng khi chưa lưu thì được hỏi trước. Mỗi lần lưu, bản trước được giữ trong thư mục dữ liệu (`ban_sao_sua`); mã hoá và kiểu xuống dòng của tệp được giữ nguyên; tệp vừa đổi ở nơi khác thì không bị ghi đè.
+- Khung Agent hiện hạn mức sử dụng còn lại của CLI, cho chọn mô hình và mức suy luận ngay trên khung.
+- Mở và nối tiếp hội thoại có sẵn của Claude Code và Antigravity (app, IDE, CLI). Trước khi gửi, ứng dụng kiểm hội thoại có đang mở ở nơi khác không: với Claude Code thì tách sang nhánh mới, với Antigravity thì chờ nơi kia đóng, để hai bên không ghi đè nhau.
+
 ## 1.0.4 (2026-12-09)
 
 **Mới**
@@ -52,6 +61,15 @@
 <a id="english"></a>
 
 # Changelog
+
+## 1.1.0 (2026-12-09)
+
+**New**
+
+- Quick look: select a file and press Space to see all of it on a large sheet. Word, Excel, PowerPoint, PDF and pictures are drawn at the size of the sheet, pages turned with ← →; ↑ ↓ go to the file before or after; Space or Esc closes.
+- Edit .txt, .md and .csv files right in Quick look, in two views, Raw and Formatted (Markdown laid out, CSV as a table). Ctrl+S saves; closing with unsaved changes asks first. Each save keeps the previous version in the data folder (`ban_sao_sua`); the file's encoding and line endings are kept; a file changed elsewhere meanwhile is not overwritten.
+- The Agent pane shows the CLI's usage left and lets you pick the model and reasoning effort right there.
+- Open and continue existing conversations from Claude Code and Antigravity (app, IDE, CLI). Before sending, the app checks whether the conversation is open elsewhere: a Claude Code one continues on a new branch, an Antigravity one waits until the other side closes it, so the two never overwrite each other.
 
 ## 1.0.4 (2026-12-09)
 

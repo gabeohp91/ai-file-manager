@@ -825,8 +825,12 @@ const KY_TU_CAM: &str = "<>:\"/\\|?*";
 /// Strips forbidden characters while typing; if any were stripped, show the reason.
 /// Bỏ ký tự cấm ngay khi gõ; có bỏ thì báo lý do.
 pub fn loc_ten(bo: &BoDieuKhien, chu: &str) -> SharedString {
+    // Line breaks (the rename box wraps, Enter confirms, so they only come from a paste) and other
+    // control characters go silently; a forbidden character is explained.
+    // Dấu xuống dòng (ô đổi tên tự xuống dòng, Enter là xác nhận, nên chúng chỉ đến từ việc dán) và
+    // ký tự điều khiển khác bị bỏ lặng lẽ; ký tự cấm thì có báo lý do.
     let sach: String = chu.chars().filter(|c| !KY_TU_CAM.contains(*c) && !c.is_control()).collect();
-    if sach != chu {
+    if chu.chars().any(|c| KY_TU_CAM.contains(c)) {
         bo.bao(loi::ngon_ngu::tr("A name can't contain any of these characters: \\ / : * ? \" < > |", "Tên không được chứa các ký tự \\ / : * ? \" < > |"));
     }
     sach.into()

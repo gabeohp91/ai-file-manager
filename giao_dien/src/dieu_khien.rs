@@ -26,6 +26,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 thread_local! {
+    /// Test runs: when each pane's last listing request was sent (pane id → time).
+    /// Chạy thử: yêu cầu liệt kê gần nhất của mỗi ngăn được gửi lúc nào (mã ngăn → lúc).
+    static LUC_YEU_CAU: RefCell<std::collections::HashMap<u64, std::time::Instant>> = RefCell::new(std::collections::HashMap::new());
     /// Controller of the UI thread, so results from background threads can find their way back.
     /// Bộ điều khiển của luồng giao diện, để kết quả từ luồng nền tìm về.
     static BO: RefCell<Option<Rc<BoDieuKhien>>> = const { RefCell::new(None) };
@@ -295,29 +298,34 @@ fn ngan_gd(ngan: &Ngan, so_cot: usize) -> NganGD {
 const NHOM_GHIM: i32 = he_thong::NhomLoiTat::Ghim as i32;
 const NHOM_QUEN: i32 = he_thong::NhomLoiTat::QuenThuoc as i32;
 
-/// Navigation pane items: Home, pinned folders (Quick access), six common
-/// folders, This PC, then the drives (indented under This PC). `doc_nhan` is off in
-/// self-capture mode (drive labels are not read).
-/// Mục của ngăn điều hướng: Trang chủ, thư mục ghim (Truy cập nhanh), sáu thư
-/// mục quen, Máy này, rồi các ổ đĩa (thụt vào dưới Máy này). `doc_nhan` tắt ở
-/// chế độ tự chụp (không đọc nhãn ổ).
+/// Navigation pane items, in the order Quick access shows them: Home and OneDrive, This PC and the
+/// other places (Libraries, Network), then the pinned folders, then the personal folders (each
+/// cluster in the order the user set), then the drives (the roots of the Folder tree). `doc_nhan`
+/// is off in self-capture mode (drive labels are not read).
+/// Mục của ngăn điều hướng, theo thứ tự Truy cập nhanh hiện: Trang chủ và OneDrive, Máy này cùng
+/// các nơi khác (Thư viện, Mạng), rồi thư mục ghim, rồi thư mục cá nhân (mỗi cụm theo thứ tự người
+/// dùng đã xếp), rồi các ổ đĩa (gốc của Cây thư mục). `doc_nhan` tắt ở chế độ tự chụp (không đọc
+/// nhãn ổ).
 fn dung_loi_tat(ghim: &[LoiTat], doc_nhan: bool) -> Vec<LoiTatGD> {
     let (dau, sau): (Vec<LoiTat>, Vec<LoiTat>) = he_thong::loi_tat().into_iter().partition(|l| l.nhom == he_thong::NhomLoiTat::Dau);
     let (quen, may_nay): (Vec<LoiTat>, Vec<LoiTat>) = sau.into_iter().partition(|l| l.nhom == he_thong::NhomLoiTat::QuenThuoc);
-    // Quick access group (pinned, known folders, Recycle Bin) in the order the user dragged.
-    // Cụm Truy cập nhanh (đã ghim, thư mục quen, Thùng rác) theo thứ tự người dùng đã kéo.
+    // Pinned and personal folders in the order the user set, each cluster kept together.
+    // Thư mục ghim và thư mục cá nhân theo thứ tự người dùng đã xếp, mỗi cụm đứng liền nhau.
     let ghim = trang_ao::ghim_dieu_huong(ghim, &quen);
-    let nhanh = he_thong::xep_loi_tat(ghim.into_iter().chain(quen).collect(), &crate::cai_dat::thu_tu_loi_tat());
-    // Folder Options ▸ Navigation pane ▸ Show This PC (with its drives) / Show Network.
-    // Folder Options ▸ Ngăn điều hướng ▸ Hiện Máy này (kèm các ổ đĩa) / Hiện Mạng.
+    let (mut nhanh, quen): (Vec<LoiTat>, Vec<LoiTat>) =
+        he_thong::xep_loi_tat(ghim.into_iter().chain(quen).collect(), &crate::cai_dat::thu_tu_loi_tat()).into_iter().partition(|l| l.nhom == he_thong::NhomLoiTat::Ghim);
+    nhanh.extend(quen);
+    // Folder Options ▸ Navigation pane ▸ Show This PC / Show Network. The drives are always read:
+    // they are the Folder tree.
+    // Folder Options ▸ Ngăn điều hướng ▸ Hiện Máy này / Hiện Mạng. Ổ đĩa luôn được đọc: chúng là
+    // Cây thư mục.
     use crate::tuy_chon::{bat, TuyChon};
     let (hien_may_nay, hien_mang) = (bat(TuyChon::HienMayNay), bat(TuyChon::HienMang));
-    let o_dia = if hien_may_nay { he_thong::o_dia(doc_nhan) } else { Vec::new() };
     dau.into_iter()
-        .chain(nhanh)
         .chain(may_nay.into_iter().filter(|_| hien_may_nay))
-        .chain(o_dia)
         .chain(he_thong::loi_tat_cuoi(crate::cai_dat::hien_thu_vien()).into_iter().filter(|l| hien_mang || l.bieu_tuong != he_thong::BieuTuongLoiTat::Mang))
+        .chain(nhanh)
+        .chain(he_thong::o_dia(doc_nhan))
         .map(|l| {
             let (da_dung, mo_ta) = match l.bieu_tuong {
                 he_thong::BieuTuongLoiTat::ODia => dung_luong::cua_o(&l.duong_dan).unwrap_or((-1.0, String::new())),
@@ -438,6 +446,9 @@ impl BoDieuKhien {
     /// Runs a listing request on a background thread; the result returns to the UI thread.
     /// Chạy một yêu cầu liệt kê ở luồng nền; kết quả quay về luồng giao diện.
     pub fn chay(&self, yeu_cau: YeuCauLietKe) {
+        if !self.cho_mo_tep {
+            LUC_YEU_CAU.with(|l| l.borrow_mut().insert(yeu_cau.ma_ngan, std::time::Instant::now()));
+        }
         // Every new request of a pane stops that pane's previous search.
         // Mọi yêu cầu mới của một ngăn dừng lần tìm cũ của ngăn đó.
         tim_thu_muc::huy(yeu_cau.ma_ngan);
@@ -587,6 +598,7 @@ impl BoDieuKhien {
             let gd = ui.global::<GD>();
             gd.set_loi_tat_dau(hang(ds.iter().position(nhanh)));
             gd.set_loi_tat_cuoi(hang(ds.iter().rposition(nhanh)));
+            gd.set_loi_tat_ghim_cuoi(hang(ds.iter().rposition(|l| l.nhom == NHOM_GHIM)));
         }
         self.loi_tat_gd.set_vec(ds);
     }
@@ -735,10 +747,12 @@ impl BoDieuKhien {
         });
     }
 
-    /// Home page commands (ui/trang_ao.slint): "them_gan_day" (Show more), "xoa_lich_su" (Clear),
+    /// Home page commands (ui/trang_ao.slint): "them_gan_day" (Show more), "loc_gan_day:<n>" (type
+    /// filter of Recent), "xoa_lich_su" (Clear),
     /// "go:<row>" (remove a Recent file / frequent folder, unpin a pinned one), "cong_tac_gan_day",
     /// "cong_tac_hay_dung", "cong_tac_office" (Explorer's own switches, shared with it). Work runs in the background, then Home reloads.
-    /// Lệnh của Trang chủ (ui/trang_ao.slint): "them_gan_day" (Xem thêm), "xoa_lich_su" (Xoá),
+    /// Lệnh của Trang chủ (ui/trang_ao.slint): "them_gan_day" (Xem thêm), "loc_gan_day:<n>" (lọc
+    /// loại của Gần đây), "xoa_lich_su" (Xoá),
     /// "go:<hàng>" (gỡ một tệp gần đây / thư mục hay dùng, bỏ ghim thư mục đã ghim), "cong_tac_gan_day",
     /// "cong_tac_hay_dung", "cong_tac_office" (công tắc của chính Explorer, dùng chung). Việc chạy ở nền, xong thì tải lại Trang chủ.
     pub fn lenh_trang_chu(&self, lenh: &str) {
@@ -747,6 +761,18 @@ impl BoDieuKhien {
         match lenh {
             "them_gan_day" => {
                 trang_ao::SO_GAN_DAY.fetch_add(trang_ao::BUOC_GAN_DAY, Ordering::Relaxed);
+                self.tai_lai_trang_ao();
+                return;
+            }
+            // Type filter of Recent: "loc_gan_day:<n>" (0 all; see trang_ao::LOP_LOC).
+            // Bộ lọc loại của Gần đây: "loc_gan_day:<n>" (0 tất cả; xem trang_ao::LOP_LOC).
+            _ if lenh.starts_with("loc_gan_day:") => {
+                let loc = lenh["loc_gan_day:".len()..].parse::<usize>().unwrap_or(0).min(6);
+                trang_ao::LOC_GAN_DAY.store(loc, Ordering::Relaxed);
+                trang_ao::SO_GAN_DAY.store(trang_ao::BUOC_GAN_DAY, Ordering::Relaxed);
+                if let Some(ui) = self.ui() {
+                    ui.global::<GD>().set_loc_gan_day(loc as i32);
+                }
                 self.tai_lai_trang_ao();
                 return;
             }
@@ -831,6 +857,9 @@ impl BoDieuKhien {
     /// Receives a listing result on the UI thread.
     /// Nhận kết quả liệt kê ở luồng giao diện.
     fn nhan(&self, ket_qua: KetQuaLietKe) {
+        // Test runs: how long the user waited from the request (click) to the list being shown.
+        // Chạy thử: người dùng chờ bao lâu từ lúc yêu cầu (bấm) tới lúc danh sách hiện.
+        let do_luc = (!self.cho_mo_tep).then(|| (ket_qua.ms, LUC_YEU_CAU.with(|l| l.borrow_mut().remove(&ket_qua.ma_ngan))));
         let (noi_nhan, tab_hien) = self.sua(|t| (t.nhan(ket_qua), t.vi_tri_tab()));
         if let Some((so_tab, so_ngan)) = noi_nhan {
             if so_tab == tab_hien {
@@ -842,6 +871,9 @@ impl BoDieuKhien {
             let duong = self.trang_thai.borrow().cac_tab().get(so_tab).map(|t| t.ngan[so_ngan].duong_dan().to_path_buf());
             if let Some(d) = duong {
                 crate::cay_thu_muc::lam_moi(&d);
+            }
+            if let Some((ms_doc, Some(luc))) = do_luc {
+                println!("[liet_ke] doc_ms={ms_doc:.1} cho_ms={:.1} luc_ms={:.1}", luc.elapsed().as_secs_f64() * 1000.0, crate::do_luong::ms_tu_luc_goi());
             }
         }
         // The newly created item is now shown: select it and start renaming right away.

@@ -460,6 +460,11 @@ export global GD {
     // More Recent files than shown ("Show more"); sections collapsed (saved like the layout).
     // Còn tệp gần đây chưa hiện ("Xem thêm"); khối đang thu gọn (lưu như bố cục).
     in property <bool> con_gan_day;
+    // Type filter of Recent on Home: 0 all, 1 documents, 2 spreadsheets, 3 presentations, 4 PDF,
+    // 5 pictures, 6 drawings (set by Rust after GD.lenh_trang_chu("loc_gan_day:<n>")).
+    // Bộ lọc loại của Gần đây ở Trang chủ: 0 tất cả, 1 tài liệu, 2 bảng tính, 3 trình chiếu, 4 PDF,
+    // 5 hình ảnh, 6 bản vẽ (Rust đặt sau GD.lenh_trang_chu("loc_gan_day:<n>")).
+    in property <int> loc_gan_day;
     in-out property <bool> thu_khoi_dau: false;
     in-out property <bool> thu_khoi_sau: false;
     // Navigation pane mode: 0 Quick access (flat list), 1 folder tree (saved like the layout).
@@ -1034,6 +1039,9 @@ export global GD {
     // thì gọi xep_loi_tat(hàng, hàng mới).
     in property <int> loi_tat_dau: -1;
     in property <int> loi_tat_cuoi: -1;
+    // Last row of the pinned folders (-1: none pinned); the personal folders follow it.
+    // Hàng cuối của thư mục ghim (-1: chưa ghim gì); thư mục cá nhân đứng ngay sau.
+    in property <int> loi_tat_ghim_cuoi: -1;
     callback xep_loi_tat(int, int);
     // Largest preview image box, in physical pixels (width, height, height for documents).
     // Ô hình xem trước lớn nhất, theo điểm thật (rộng, cao, cao cho tài liệu).

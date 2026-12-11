@@ -4,7 +4,7 @@
 
 ## Features
 
-- **File Explorer layout**: Home (Quick access + Recent), This PC, navigation pane, breadcrumb address bar, command bar, details pane.
+- **File Explorer layout**: Home (Frequent folders + Recent), This PC, navigation pane, breadcrumb address bar, command bar, details pane.
 - **Tabs and split view**: Ctrl+T / Ctrl+W, middle-click to open in a background tab, drag tabs to reorder, two panes side by side; tabs come back when you reopen the app.
 - **7 view modes**: Details, Compact details, Large / Medium / Small icons, List, Tiles; grouping, column choice and order, layout remembered per folder.
 - **Instant search**: in the current folder and all subfolders, or across the whole PC. On installed copies a background service reads the NTFS MFT and USN journal of drive C:, so whole-PC results appear almost instantly.
@@ -21,9 +21,9 @@
 
 ## Everyday use
 
-**Navigation pane** — two modes that do not repeat each other, switched at the top of the pane. *Tree* (the default) is every folder, in clusters that open and close with one click: Home and OneDrive on top, then *Pinned* (folders pinned to Quick access), *Personal folders* (Desktop, Downloads, Documents, Pictures, Music, Videos, Recycle Bin) and *This PC* with its drives; which clusters are closed is remembered for the next run. Inside a cluster, right-click › *Move up* / *Move down* to reorder (or go back to the default order); right-click a folder › *Pin to Quick access* / *Unpin from Quick access*. Each folder opens down to its subfolders. *Quick access* repeats no folder; it holds two sections that open and close. *Performance* shows processor, memory, each disk, network and each graphics card at a glance, like Task Manager's Performance tab (measured only while the section is on screen; click a row to open Task Manager). *System tools* gathers what right-clicking the Start button or the desktop offers: Installed apps, Power options, Event Viewer, System, Device Manager, Network connections, Disk Management, Computer Management, Terminal (in the folder you are viewing; the Admin one makes Windows ask first), Task Manager, Windows Settings, Run, Display settings, Personalize.
+**Navigation pane** — two tabs at the top of the pane. *Quick access* (the default) holds shortcuts that open a place in one click and never expand: Home, OneDrive and This PC (with Network and Libraries when shown), then *Pinned* (folders pinned to Quick access) and *Personal folders* (Desktop, Downloads, Documents, Pictures, Music, Videos, Recycle Bin). Inside a cluster, drag a row or right-click › *Move up* / *Move down* to reorder; right-click a folder › *Pin to Quick access* / *Unpin from Quick access*. Below the shortcuts are two sections that open and close. *Folder tree* holds only the drives, each opening down through its real folders, and follows the folder you are viewing. *Performance* shows processor, memory, each disk, network and each graphics card at a glance, like Task Manager's Performance tab (measured only while the section is on screen; click a row to open Task Manager). *System tools* gathers what right-clicking the Start button or the desktop offers: Installed apps, Power options, Event Viewer, System, Device Manager, Network connections, Disk Management, Computer Management, Terminal (in the folder you are viewing; the Admin one makes Windows ask first), Task Manager, Windows Settings, Run, Display settings, Personalize.
 
-**Home and This PC** — Home shows Windows Quick access (pinned and frequent folders, synced with File Explorer; pin / unpin with right-click) and Recent files. This PC shows *Devices and drives* (each drive with its Windows icon, a usage bar and "x GB free of y GB") and, when there are any, *Network locations*; the known folders are on Home and in the navigation pane, as in Windows 11. Both pages and the navigation pane use the same icons File Explorer shows. Choose the start page in Settings › General › Open the app at.
+**Home and This PC** — Home shows *Frequent folders* (folders Windows sees you open often, minus the pinned and personal folders, which are shortcuts in the navigation pane) and *Recent* files, filtered by type with the chips under the title (Documents, Spreadsheets, Presentations, PDF, Pictures, Drawings). This PC shows *Devices and drives* (each drive with its Windows icon, a usage bar and "x GB free of y GB") and, when there are any, *Network locations*; the known folders are on Home and in the navigation pane, as in Windows 11. Both pages and the navigation pane use the same icons File Explorer shows. Choose the start page in Settings › General › Open the app at.
 
 **Search** — Ctrl+F, Ctrl+E or F3. The pill on the left of the box switches between *Folder* (the current folder and all its subfolders) and *This PC* (by name on the selected drives — gear icon in the box). Esc clears the box and returns to the folder. The funnel button has three columns — Type, Date modified, Size; clicking one writes the condition into the box. You can also type conditions yourself, separated by spaces:
 
@@ -85,7 +85,7 @@ Press F1 (or Settings › Advanced › Keyboard shortcuts) for the full list. Mo
 | Ctrl+Shift+T | Reopen the tab closed last |
 | Ctrl+Enter | Open the selected folder in a background tab |
 | Ctrl+B | Show / hide the navigation pane |
-| Alt+Q | Navigation pane: Quick access ↔ Tree |
+| Alt+Q | Navigation pane: Quick access ↔ Folder tree |
 | Alt+S | Split view on / off |
 | Alt+P / Alt+A | Open / close the Preview pane / the Agent pane |
 | Ctrl+comma | Open / close Settings |

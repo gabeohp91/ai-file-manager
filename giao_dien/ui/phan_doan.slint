@@ -20,6 +20,11 @@ export component PhanDoan inherits Rectangle {
     // Divides the width equally among the items (when the segmented control is stretched).
     // Chia đều bề rộng cho các mục (khi phân đoạn được kéo giãn).
     in property <bool> deu: false;
+    // Item text size and side padding: smaller in a narrow place (the navigation pane), so the
+    // items still fit instead of folding.
+    // Cỡ chữ và lề hai bên của mục: nhỏ hơn ở chỗ hẹp (ngăn điều hướng), để các mục vẫn vừa thay vì gập.
+    in property <length> co_chu: Token.co_nut;
+    in property <length> le_muc: Token.k3;
     callback doi(int);
     // Folded: the frame is narrower than the items need.
     // Đang gập: khung hẹp hơn bề rộng các mục cần.
@@ -38,7 +43,7 @@ export component PhanDoan inherits Rectangle {
             horizontal-stretch: root.deu ? 1 : 0;
             // An item never shrinks below its text: the whole control folds instead.
             // Một mục không bao giờ co hẹp hơn chữ của nó: cả điều khiển gập lại thay vào đó.
-            min-width: chu_muc.preferred-width + 2 * Token.k3;
+            min-width: chu_muc.preferred-width + 2 * root.le_muc;
             visible: !root.gap;
             border-radius: self.height / 2;
             background: i == root.chon ? Token.mat : vung.has-hover ? Token.ro : Token.trong;
@@ -52,7 +57,7 @@ export component PhanDoan inherits Rectangle {
             accessible-checked: i == root.chon;
             chu_muc := Text {
                 text: ten;
-                font-size: Token.co_nut;
+                font-size: root.co_chu;
                 font-weight: i == root.chon ? Token.dam : Token.thuong;
                 color: i == root.chon || vung.has-hover ? Token.chu : Token.chu_2;
                 vertical-alignment: center;

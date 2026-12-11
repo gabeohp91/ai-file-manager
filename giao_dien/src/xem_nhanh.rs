@@ -18,7 +18,7 @@
 //! hay không BOM, UTF-16) và kiểu xuống dòng (CRLF / LF) của tệp.
 
 use crate::dieu_khien::BoDieuKhien;
-use crate::{CuaSo, HangBangGD, GD, XN};
+use crate::{CuaSo, HangBangGD, KhoiMdGD, GD, XN};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -193,7 +193,7 @@ fn tach_csv(chu: &str, tsv: bool) -> Vec<Vec<String>> {
 /// Bề rộng một cột CSV theo px, theo ô dài nhất (số ký tự, có chặn).
 fn rong_cot(hang: &[Vec<String>], j: usize) -> i32 {
     let dai = hang.iter().take(200).filter_map(|h| h.get(j)).map(|o| o.chars().count()).max().unwrap_or(0);
-    (dai.clamp(3, 40) as i32) * 7 + 16
+    (dai.clamp(3, 40) as i32) * 8 + 24
 }
 
 /// Wires the callbacks of the sheet. / Nối các callback của tấm.
@@ -231,12 +231,93 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
     let b = bo.clone();
     xn.on_doi_che_do(move |i| {
         if let Some(ui) = b.ui() {
-            ui.global::<XN>().set_che_do(i);
-            if i == 1 {
-                dung_dinh_dang(&ui);
-            }
+            let xn = ui.global::<XN>();
+            // Side by side is for Markdown only. / Song song chỉ dành cho Markdown.
+            let i = if i == 2 && xn.get_loai() != 2 { 0 } else { i };
+            xn.set_che_do(i);
+            dung_dinh_dang(&ui);
         }
     });
+    // Typing in Side by side: the formatted half follows a moment later.
+    // Gõ ở chế độ Song song: nửa định dạng theo sau một lát.
+    let b = bo.clone();
+    xn.on_sua(move || {
+        let b = b.clone();
+        HEN_DUNG.with(|h| {
+            h.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(250), move || {
+                if let Some(ui) = b.ui() {
+                    if ui.global::<XN>().get_che_do() == 2 {
+                        dung_dinh_dang(&ui);
+                    }
+                }
+            })
+        });
+    });
+    let b = bo.clone();
+    xn.on_dinh_dang(move |kieu, neo, con_tro| {
+        let Some(ui) = b.ui() else { return };
+        let xn = ui.global::<XN>();
+        if xn.get_chi_doc() || xn.get_loai() != 2 {
+            return;
+        }
+        let (chu, dau, cuoi) = crate::md_khoi::dinh_dang(&xn.get_chu(), &kieu, neo.max(0) as usize, con_tro.max(0) as usize);
+        xn.set_chu(chu.into());
+        xn.set_doi(true);
+        xn.set_chon_dau(dau as i32);
+        xn.set_chon_cuoi(cuoi as i32);
+        xn.set_lan_chon(xn.get_lan_chon().wrapping_add(1));
+        dung_dinh_dang(&ui);
+    });
+    xn.on_mo_lien_ket(|lk| {
+        let lk = lk.trim();
+        if !(lk.starts_with("https://") || lk.starts_with("http://") || lk.starts_with("mailto:")) || crate::che_do::la_tu_dong() {
+            return;
+        }
+        let _ = loi::he_thong::chay_shell(lk, "", "open", None);
+    });
+}
+
+thread_local! {
+    static HEN_DUNG: slint::Timer = slint::Timer::default();
+}
+
+/// Markdown blocks for the formatted view (src/md_khoi.rs), tables with their column widths.
+/// Các khối Markdown cho chế độ định dạng (src/md_khoi.rs), bảng kèm bề rộng cột.
+fn khoi_md(chu: &str) -> Vec<KhoiMdGD> {
+    crate::md_khoi::tach(chu)
+        .into_iter()
+        .map(|k| {
+            let so_cot = k.bang.iter().map(Vec::len).max().unwrap_or(0).min(COT_TOI_DA);
+            let rong: Vec<i32> = (0..so_cot).map(|j| rong_cot(&k.bang, j)).collect();
+            let bang: Vec<HangBangGD> = k
+                .bang
+                .into_iter()
+                .take(HANG_TOI_DA)
+                .map(|h| {
+                    let mut o: Vec<SharedString> = h.into_iter().take(so_cot).map(SharedString::from).collect();
+                    o.resize(so_cot, SharedString::new());
+                    HangBangGD { o: ModelRc::new(VecModel::from(o)) }
+                })
+                .collect();
+            let chu = if k.chu.is_empty() {
+                slint::StyledText::default()
+            } else {
+                slint::StyledText::from_markdown(&k.chu).unwrap_or_else(|_| slint::StyledText::from_plain_text(&k.chu))
+            };
+            KhoiMdGD {
+                kieu: k.kieu,
+                cap: k.cap,
+                trich: k.trich,
+                dau: k.dau.into(),
+                viec: k.viec,
+                chu,
+                tho: k.tho.into(),
+                ngon_ngu: k.ngon_ngu.into(),
+                bang: ModelRc::new(VecModel::from(bang)),
+                rong_cot: ModelRc::new(VecModel::from(rong)),
+            }
+        })
+        .collect()
 }
 
 /// Opens or closes the sheet. Closing with unsaved changes asks first.
@@ -326,7 +407,8 @@ fn bo_nap(ui: &CuaSo) {
     xn.set_doi(false);
     xn.set_chi_doc(false);
     xn.set_thong_bao(SharedString::new());
-    xn.set_doan(ModelRc::default());
+    xn.set_khoi(ModelRc::default());
+    xn.set_da_luu(false);
     xn.set_bang(ModelRc::default());
     xn.set_chu_bang(SharedString::new());
 }
@@ -396,6 +478,7 @@ fn nap(ui: &CuaSo, duong: &Path) {
     xn.set_chi_doc(loai == 4 || ly_do.is_some());
     xn.set_chu(chu.into());
     xn.set_doi(false);
+    xn.set_da_luu(false);
     xn.set_hoi_dong(false);
     match ly_do {
         Some(l) => bao(ui, &l, 1),
@@ -412,12 +495,12 @@ fn nap(ui: &CuaSo, duong: &Path) {
 /// Builds the formatted view from the current text. / Dựng chế độ định dạng từ chữ hiện tại.
 fn dung_dinh_dang(ui: &CuaSo) {
     let xn = ui.global::<XN>();
-    if xn.get_che_do() != 1 {
+    if xn.get_che_do() == 0 {
         return;
     }
     let chu = xn.get_chu();
     match xn.get_loai() {
-        2 => xn.set_doan(ModelRc::new(VecModel::from(crate::agent_gd::doan_cua(&chu)))),
+        2 => xn.set_khoi(ModelRc::new(VecModel::from(khoi_md(&chu)))),
         3 => {
             let tsv = TT.with(|t| t.borrow().duong.as_ref().is_some_and(|d| d.extension().is_some_and(|e| e.eq_ignore_ascii_case("tsv"))));
             let hang = tach_csv(&chu, tsv);
@@ -491,6 +574,7 @@ fn luu(ui: &CuaSo) -> bool {
         t.co = md.as_ref().map_or(0, |m| m.len());
     });
     xn.set_doi(false);
+    xn.set_da_luu(true);
     match ban_sao {
         Some(b) => {
             let b = b.display().to_string();

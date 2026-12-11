@@ -50,10 +50,58 @@ fn la_bam_dup(so_ngan: i32, hang: i32, co_phim: bool) -> bool {
     dup
 }
 
-/// The last press became a drag: the next one is not the second half of a double-click.
-/// Cú nhấn vừa rồi đã thành kéo: cú sau không tính là nửa sau của một lần bấm đúp.
+/// The last press became a drag: the next one is not the second half of a double-click (nor a
+/// slow click to rename).
+/// Cú nhấn vừa rồi đã thành kéo: cú sau không tính là nửa sau của một lần bấm đúp (cũng không
+/// phải bấm chậm để đổi tên).
 pub fn quen_bam() {
     NHAN_TRUOC.with(|n| n.set(None));
+    bo_doi_ten_cham();
+}
+
+thread_local! {
+    /// Slow click to rename: bumped by every new press, drag or double-click; a timer that finds a
+    /// different number knows something happened in between and gives up.
+    /// Bấm chậm để đổi tên: tăng mỗi lần nhấn mới, kéo hay bấm đúp; hẹn giờ thấy số đã khác thì
+    /// biết có việc xen vào và bỏ.
+    static LUOT_DOI_TEN_CHAM: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+fn bo_doi_ten_cham() -> u64 {
+    LUOT_DOI_TEN_CHAM.with(|l| {
+        l.set(l.get() + 1);
+        l.get()
+    })
+}
+
+/// Second, slower click on the name of the only selected item (File Explorer): the rename box opens
+/// once the double-click time has passed with nothing else happening, so a double-click still opens
+/// the item and a drag still drags it.
+/// Lần bấm thứ hai, chậm hơn, vào tên của mục duy nhất đang chọn (File Explorer): ô đổi tên mở khi
+/// hết thời gian bấm đúp mà không có gì xen vào, nên bấm đúp vẫn mở mục và kéo vẫn là kéo.
+fn hen_doi_ten_cham(b: &Rc<BoDieuKhien>, so_ngan: usize, hang: usize) {
+    let luot = bo_doi_ten_cham();
+    let duong = b.trang_thai.borrow().tab_hien().ngan.get(so_ngan).map(|n| n.duong_dan().to_path_buf());
+    // SAFETY: a parameterless Windows function.
+    // SAFETY: hàm không tham số của Windows.
+    let han = u64::from(unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() });
+    let yeu = Rc::downgrade(b);
+    slint::Timer::single_shot(std::time::Duration::from_millis(han + 20), move || {
+        let Some(b) = yeu.upgrade() else { return };
+        if LUOT_DOI_TEN_CHAM.with(|l| l.get()) != luot || crate::quet::dang_cho() {
+            return;
+        }
+        let van_vay = {
+            let t = b.trang_thai.borrow();
+            let tab = t.tab_hien();
+            tab.hoat_dong == so_ngan
+                && tab.ngan.get(so_ngan).is_some_and(|n| Some(n.duong_dan().to_path_buf()) == duong && n.so_chon() == 1 && n.dang_chon(hang))
+        };
+        let dang_sua = b.ui().is_some_and(|ui| ui.global::<GD>().get_doi_ten_hang() >= 0);
+        if van_vay && !dang_sua {
+            lenh_tep::lenh(&b, "doi_ten");
+        }
+    });
 }
 
 thread_local! {
@@ -184,6 +232,17 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
     // Mouse click (possibly with Ctrl / Shift). Whole PC search results select only one item.
     // Bấm chuột (có thể kèm Ctrl / Shift). Kết quả tìm cả máy chỉ chọn một mục.
     noi!(gd, bo, on_bam_hang, |b, so_ngan, hang, ctrl, shift| {
+        // Pressed on the name / icon (not the empty part of the row), read before src/quet.rs clears it.
+        // Nhấn vào tên / biểu tượng (không phải phần trống của hàng), đọc trước khi src/quet.rs xoá.
+        let tren_ten = b.ui().is_some_and(|ui| !ui.global::<GD>().get_quet_trong());
+        // Was this item already the only one selected in the active pane (before this press selects it)?
+        // Mục này đã là mục duy nhất được chọn ở ngăn đang hoạt động chưa (trước khi lần nhấn này chọn nó)?
+        let da_chon_rieng = {
+            let t = b.trang_thai.borrow();
+            let tab = t.tab_hien();
+            usize::try_from(so_ngan).ok().filter(|&n| n == tab.hoat_dong).and_then(|n| tab.ngan.get(n)).zip(usize::try_from(hang).ok()).is_some_and(|(n, h)| n.so_chon() == 1 && n.dang_chon(h))
+        };
+        bo_doi_ten_cham();
         // May become a drag-select (src/quet.rs).
         // Có thể thành quét chọn (src/quet.rs).
         crate::quet::nhan_hang(&b, so_ngan, hang, ctrl, shift);
@@ -200,6 +259,9 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
             mo_hang(&b, so_ngan, hang);
             return;
         }
+        if !mot_lan && !ctrl && !shift && tren_ten && da_chon_rieng && !(so_ngan == 0 && tim_ca_may::dang_hien()) && crate::tuy_chon::bat(crate::tuy_chon::TuyChon::BamChamDoiTen) {
+            hen_doi_ten_cham(&b, so_ngan as usize, hang as usize);
+        }
         if so_ngan == 0 && tim_ca_may::dang_hien() {
             b.sua(|t| t.kich_hoat_ngan(0));
             tim_ca_may::chon(usize::try_from(hang).ok());
@@ -214,12 +276,17 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
         }
         b.doi_vung_chon(so_ngan.max(0) as usize, |n| n.bam_chon(hang, ctrl, shift));
     });
-    // Double-click on empty space: back, like the Back button.
-    // Nháy đúp vào chỗ trống: lùi lại, như nút Lùi.
+    // Double-click on empty space: back, like the Back button (or up to the parent folder, Settings ▸ General).
+    // Nháy đúp vào chỗ trống: lùi lại, như nút Lùi (hoặc lên thư mục cha, Cài đặt ▸ Chung).
     noi!(gd, bo, on_bam_nen, |b, so_ngan, co_phim| {
+        bo_doi_ten_cham();
         if la_bam_dup(so_ngan, -1, co_phim) {
             if let Some(ui) = b.ui() {
-                ui.global::<GD>().invoke_lui();
+                if crate::tuy_chon::bat(crate::tuy_chon::TuyChon::NenLenCha) {
+                    ui.global::<GD>().invoke_len();
+                } else {
+                    ui.global::<GD>().invoke_lui();
+                }
             }
         }
     });

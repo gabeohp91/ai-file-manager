@@ -19,8 +19,12 @@
 //!   (`--effort` per CLI; read in `agent_gd`; `agent_no_luc` is the old single key, read when
 //!   the per-CLI key is missing)
 //! - `agent_mo_hinh_claude`, `agent_mo_hinh_agy`: model per CLI (`--model`; empty: the CLI's default)
-//! - `agent_no_luc_gui_claude`, `agent_no_luc_gui_agy`: `model:level chosen:level sent`, what
+//! - `agent_no_luc_gui_claude`, `agent_no_luc_gui_agy_2`: `model:level chosen:level sent`, what
 //!   the CLI's card last worked out (`cai_cli`)
+//! - `agent_dau_cli_claude`, `agent_dau_cli_agy`: path|size|time of the CLI's program file; a
+//!   change means the CLI was updated (`cai_cli::da_tim`)
+//! - `agent_lui_claude`, `agent_lui_agy`: lines of `model<TAB>level<TAB>1|2`, the fallback that
+//!   worked after the CLI refused that choice (`agent_gd`; cleared when the CLI is updated)
 //! - `ngan_hieu_nang`, `ngan_cong_cu`: co | khong (navigation pane, Quick access mode: the
 //!   Performance and System tools sections are open; default yes)
 //! - `hien_an`, `o_danh_dau`: khong | co (View ▸ Show ▸ Hidden items, Item check boxes; default no)
@@ -58,8 +62,12 @@
 //!   (`--effort` theo từng CLI; đọc trong `agent_gd`; `agent_no_luc` là khoá chung kiểu cũ, đọc
 //!   khi thiếu khoá riêng)
 //! - `agent_mo_hinh_claude`, `agent_mo_hinh_agy`: mô hình theo từng CLI (`--model`; rỗng: mặc định của CLI)
-//! - `agent_no_luc_gui_claude`, `agent_no_luc_gui_agy`: `mô hình:mức đã chọn:mức gửi đi`, kết
+//! - `agent_no_luc_gui_claude`, `agent_no_luc_gui_agy_2`: `mô hình:mức đã chọn:mức gửi đi`, kết
 //!   quả thẻ của CLI tính được lần gần nhất (`cai_cli`)
+//! - `agent_dau_cli_claude`, `agent_dau_cli_agy`: đường dẫn|cỡ|thời điểm của tệp chương trình
+//!   CLI; đổi nghĩa là CLI vừa cập nhật (`cai_cli::da_tim`)
+//! - `agent_lui_claude`, `agent_lui_agy`: các dòng `mô hình<TAB>mức<TAB>1|2`, mức lùi đã chạy
+//!   được sau khi CLI từ chối lựa chọn đó (`agent_gd`; xoá khi CLI cập nhật)
 //! - `ngan_hieu_nang`, `ngan_cong_cu`: co | khong (ngăn điều hướng, chế độ Truy cập nhanh: khối
 //!   Hiệu năng và khối Công cụ hệ thống đang mở; mặc định có)
 //! - `hien_an`, `o_danh_dau`: khong | co (Xem ▸ Hiện ▸ Mục ẩn, Ô đánh dấu; mặc định không)
@@ -181,17 +189,6 @@ pub fn luu_thu_tu_loi_tat(thu_tu: &[String]) {
     if let Ok(mut t) = THU_TU_TAM.lock() {
         *t = chu;
     }
-}
-
-/// Clusters of the Tree the user closed ("ghim", "quen", "may"), kept between runs; none: all open.
-/// Các cụm của Cây mà người dùng đã đóng ("ghim", "quen", "may"), giữ giữa các lần chạy; không có:
-/// mở hết.
-pub fn cum_cay_dong() -> Vec<String> {
-    du_lieu::doc_cai_dat("cay_cum_dong").unwrap_or_default().split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
-}
-
-pub fn luu_cum_cay_dong(dong: &[&str]) {
-    ghi("cay_cum_dong", &dong.join(","));
 }
 
 /// Answers to "Trust this folder?" in runs without a data folder (self-test).
@@ -352,7 +349,7 @@ pub struct BoCuc {
     pub thu_khoi_dau: bool,
     pub thu_khoi_sau: bool,
     // Navigation pane: 0 Quick access, 1 Tree.
-    // Ngăn điều hướng: 0 Truy cập nhanh, 1 Cây.
+    // Ngăn điều hướng: 0 Truy cập nhanh, 1 Cây thư mục.
     pub che_do_ngan: i32,
     // Quick access mode: the System tools and Performance sections are open.
     // Chế độ Truy cập nhanh: khối Công cụ hệ thống và khối Hiệu năng đang mở.
@@ -378,9 +375,9 @@ impl BoCuc {
             ngan_trai_gon: vi_tri(&CO_KHONG, doc("ngan_trai_gon")) == Some(1),
             thu_khoi_dau: vi_tri(&CO_KHONG, doc("thu_khoi_dau")) == Some(1),
             thu_khoi_sau: vi_tri(&CO_KHONG, doc("thu_khoi_sau")) == Some(1),
-            // The Tree is where the folders are, so it is the mode a new user starts in.
-            // Cây là nơi có các thư mục, nên người dùng mới bắt đầu ở chế độ đó.
-            che_do_ngan: i32::from(doc("che_do_ngan").as_deref() != Some("nhanh")),
+            // Quick access is the default; the old "cay" value (Tree as default, before 1.2.0) is not kept.
+            // Truy cập nhanh là mặc định; giá trị "cay" cũ (Cây là mặc định, trước 1.2.0) không giữ.
+            che_do_ngan: i32::from(doc("che_do_ngan").as_deref() == Some("cay_thu_muc")),
             mo_cong_cu: vi_tri(&CO_KHONG, doc("ngan_cong_cu")) != Some(0),
             mo_hieu_nang: vi_tri(&CO_KHONG, doc("ngan_hieu_nang")) != Some(0),
         }
@@ -428,7 +425,7 @@ fn luu_bo_cuc(ui: &CuaSo) {
     ghi("ngan_trai_gon", CO_KHONG[gd.get_ngan_trai_gon() as usize]);
     ghi("thu_khoi_dau", CO_KHONG[gd.get_thu_khoi_dau() as usize]);
     ghi("thu_khoi_sau", CO_KHONG[gd.get_thu_khoi_sau() as usize]);
-    ghi("che_do_ngan", if gd.get_che_do_ngan() == 1 { "cay" } else { "nhanh" });
+    ghi("che_do_ngan", if gd.get_che_do_ngan() == 1 { "cay_thu_muc" } else { "nhanh" });
     ghi("ngan_cong_cu", CO_KHONG[gd.get_mo_cong_cu_ngan() as usize]);
     ghi("ngan_hieu_nang", CO_KHONG[gd.get_mo_hieu_nang_ngan() as usize]);
 }
@@ -644,7 +641,7 @@ pub fn doi(ui: &CuaSo, khoa: &str, gia_tri: i32) {
             gd.set_kieu_mac_dinh(k);
         }
         // Navigation pane: 0 Quick access, 1 Tree.
-        // Ngăn điều hướng: 0 Truy cập nhanh, 1 Cây.
+        // Ngăn điều hướng: 0 Truy cập nhanh, 1 Cây thư mục.
         "che_do_ngan" => {
             let v = gia_tri.clamp(0, 1);
             gd.set_che_do_ngan(v);
@@ -775,10 +772,12 @@ mod kiem_thu {
     #[test]
     fn bo_cuc_doc_va_bo_gia_tri_hong() {
         let bc = BoCuc::tu(|_| None);
-        // No file yet: the navigation pane is shown as the Tree, the two Quick access sections are open.
-        // Chưa có tệp: ngăn điều hướng hiện ở chế độ Cây, hai khối của chế độ Truy cập nhanh đang mở.
-        assert_eq!(bc, BoCuc { hien_ngan_trai: true, che_do_ngan: 1, mo_cong_cu: true, mo_hieu_nang: true, ..BoCuc::default() });
-        assert_eq!(BoCuc::tu(|k| (k == "che_do_ngan").then(|| "nhanh".to_string())).che_do_ngan, 0);
+        // No file yet: the navigation pane is shown as Quick access, the two Quick access sections are open.
+        // Chưa có tệp: ngăn điều hướng hiện ở chế độ Truy cập nhanh, hai khối của chế độ Truy cập nhanh đang mở.
+        assert_eq!(bc, BoCuc { hien_ngan_trai: true, che_do_ngan: 0, mo_cong_cu: true, mo_hieu_nang: true, ..BoCuc::default() });
+        assert_eq!(BoCuc::tu(|k| (k == "che_do_ngan").then(|| "cay_thu_muc".to_string())).che_do_ngan, 1);
+        // The pre-1.2.0 value "cay" falls back to Quick access. / Giá trị "cay" trước 1.2.0 về Truy cập nhanh.
+        assert_eq!(BoCuc::tu(|k| (k == "che_do_ngan").then(|| "cay".to_string())).che_do_ngan, 0);
         let bc = BoCuc::tu(|k| match k {
             "rong_ngan_trai" => Some("300".into()),
             "rong_khung_phai" => Some("abc".into()),

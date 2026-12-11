@@ -997,6 +997,9 @@ mod nguon_ole {
 /// Starts dragging the selected items of pane `ngan` (selecting row `hang` first if not selected).
 /// Bắt đầu kéo các mục đang chọn của ngăn `ngan` (chọn hàng `hang` trước nếu chưa chọn).
 fn bat_dau_keo(hwnd: isize, x: i32, y: i32, phai: bool, ngan: usize, hang: usize) {
+    // A drag is neither half of a double-click nor a slow click to rename.
+    // Kéo không phải nửa lần bấm đúp, cũng không phải bấm chậm để đổi tên.
+    crate::noi_day::quen_bam();
     use windows::Win32::Foundation::POINT;
     use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
     use windows::Win32::System::Ole::{DoDragDrop, IDropSource, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};

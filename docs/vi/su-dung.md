@@ -4,7 +4,7 @@
 
 ## Tính năng
 
-- **Bố cục như File Explorer**: Trang chủ (Truy cập nhanh + Gần đây), Máy này, ngăn điều hướng, ô địa chỉ dạng mảnh, thanh lệnh, khung chi tiết.
+- **Bố cục như File Explorer**: Trang chủ (Thư mục hay dùng + Gần đây), Máy này, ngăn điều hướng, ô địa chỉ dạng mảnh, thanh lệnh, khung chi tiết.
 - **Tab và chia đôi**: Ctrl+T / Ctrl+W, chuột giữa mở tab nền, kéo đổi chỗ tab, hai ngăn cạnh nhau; mở lại ứng dụng thì các tab được mở lại.
 - **7 kiểu xem**: Chi tiết, Chi tiết gọn, Biểu tượng lớn / vừa / nhỏ, Danh sách, Ô; nhóm, chọn và đổi thứ tự cột, nhớ bố cục theo từng thư mục.
 - **Tìm tức thì**: trong thư mục đang mở và mọi thư mục con, hoặc cả máy. Ở bản cài, dịch vụ nền đọc bảng MFT và nhật ký USN của ổ C: nên kết quả cả máy hiện gần như ngay.
@@ -21,9 +21,9 @@
 
 ## Dùng hằng ngày
 
-**Ngăn điều hướng**: hai chế độ không lặp lại nhau, đổi bằng nút ở đầu ngăn. *Cây* (mặc định) là toàn bộ thư mục, chia thành các cụm bấm một lần là mở ra đóng lại: Trang chủ và OneDrive ở trên cùng, rồi cụm *Đã ghim* (thư mục ghim vào Truy cập nhanh), cụm *Thư mục cá nhân* (Màn hình nền, Tải về, Tài liệu, Ảnh, Nhạc, Video, Thùng rác) và *Máy này* cùng các ổ đĩa; cụm nào đang đóng được nhớ cho lần mở sau. Trong một cụm, chuột phải › *Đưa lên* / *Đưa xuống* để đổi thứ tự (hoặc đưa về thứ tự mặc định); chuột phải vào thư mục › *Ghim vào Truy cập nhanh* / *Bỏ ghim khỏi Truy cập nhanh*. Mỗi thư mục mở dần xuống thư mục con. *Truy cập nhanh* không lặp lại thư mục nào, chỉ có hai khối mở ra đóng lại được. Khối *Hiệu năng* cho nhìn nhanh bộ xử lý, bộ nhớ, từng ổ đĩa, mạng và từng card đồ hoạ như thẻ Hiệu năng của Trình quản lý tác vụ (chỉ đo khi khối đang hiện; bấm một hàng để mở Trình quản lý tác vụ). Khối *Công cụ hệ thống* gom những thứ có khi bấm chuột phải vào nút Start hoặc màn hình nền: Ứng dụng đã cài, Tuỳ chọn nguồn, Trình xem sự kiện, Hệ thống, Trình quản lý thiết bị, Kết nối mạng, Quản lý đĩa, Quản lý máy tính, Terminal (mở tại thư mục đang xem; bản quản trị thì Windows hỏi trước), Trình quản lý tác vụ, Cài đặt Windows, Chạy lệnh, Cài đặt màn hình, Cá nhân hoá.
+**Ngăn điều hướng**: hai thẻ ở đầu ngăn. *Truy cập nhanh* (mặc định) gồm các lối tắt bấm một lần là tới, không mở xổ: Trang chủ, OneDrive và Máy này (cùng Mạng, Thư viện khi bật), rồi *Đã ghim* (thư mục ghim vào Truy cập nhanh) và *Thư mục cá nhân* (Màn hình nền, Tải về, Tài liệu, Ảnh, Nhạc, Video, Thùng rác). Trong một cụm, kéo hàng hoặc chuột phải › *Đưa lên* / *Đưa xuống* để đổi thứ tự; chuột phải vào thư mục › *Ghim vào Truy cập nhanh* / *Bỏ ghim khỏi Truy cập nhanh*. Dưới các lối tắt là hai khối mở ra đóng lại được. *Cây thư mục* chỉ gồm các ổ đĩa, mỗi ổ mở xuống theo thư mục thật, và tự mở tới thư mục đang xem. Khối *Hiệu năng* cho nhìn nhanh bộ xử lý, bộ nhớ, từng ổ đĩa, mạng và từng card đồ hoạ như thẻ Hiệu năng của Trình quản lý tác vụ (chỉ đo khi khối đang hiện; bấm một hàng để mở Trình quản lý tác vụ). Khối *Công cụ hệ thống* gom những thứ có khi bấm chuột phải vào nút Start hoặc màn hình nền: Ứng dụng đã cài, Tuỳ chọn nguồn, Trình xem sự kiện, Hệ thống, Trình quản lý thiết bị, Kết nối mạng, Quản lý đĩa, Quản lý máy tính, Terminal (mở tại thư mục đang xem; bản quản trị thì Windows hỏi trước), Trình quản lý tác vụ, Cài đặt Windows, Chạy lệnh, Cài đặt màn hình, Cá nhân hoá.
 
-**Trang chủ và Máy này**: Trang chủ có khối "Truy cập nhanh" (đúng Truy cập nhanh của Windows: thư mục đã ghim và hay dùng, đồng bộ với File Explorer; ghim / bỏ ghim bằng chuột phải) và khối "Gần đây". Máy này có khối "Ổ đĩa và thiết bị" (mỗi ổ kèm biểu tượng của Windows, thanh dung lượng và dòng "x GB còn trống trong tổng số y GB") và, khi có, khối "Vị trí mạng"; các thư mục quen nằm ở Trang chủ và ngăn trái, như Windows 11. Cả hai trang và ngăn trái dùng đúng biểu tượng File Explorer đang hiện. Chọn nơi mở ứng dụng ở Cài đặt › Chung › Mở ứng dụng tại.
+**Trang chủ và Máy này**: Trang chủ có khối "Thư mục hay dùng" (thư mục Windows ghi nhận hay mở, trừ thư mục ghim và thư mục cá nhân vì đã là lối tắt ở ngăn điều hướng) và khối "Gần đây", lọc theo loại bằng dãy nút dưới tiêu đề (Tài liệu, Bảng tính, Trình chiếu, PDF, Hình ảnh, Bản vẽ). Máy này có khối "Ổ đĩa và thiết bị" (mỗi ổ kèm biểu tượng của Windows, thanh dung lượng và dòng "x GB còn trống trong tổng số y GB") và, khi có, khối "Vị trí mạng"; các thư mục quen nằm ở Trang chủ và ngăn trái, như Windows 11. Cả hai trang và ngăn trái dùng đúng biểu tượng File Explorer đang hiện. Chọn nơi mở ứng dụng ở Cài đặt › Chung › Mở ứng dụng tại.
 
 **Tìm**: Ctrl+F, Ctrl+E hoặc F3. Viên bên trái ô chọn chế độ *Thư mục* (thư mục đang mở VÀ mọi thư mục con) hoặc *Cả máy* (theo tên trên các ổ đã chọn, bánh răng trong ô). Esc xoá ô tìm, về thư mục. Nút phễu có ba cột Loại, Ngày sửa, Cỡ; bấm một ô thì ứng dụng ghi điều kiện vào ô tìm. Gõ tay cũng được, ghép nhiều điều kiện bằng dấu cách:
 
@@ -84,7 +84,7 @@ Bấm F1 (hoặc Cài đặt › Nâng cao › Phím tắt) để xem đủ mọ
 | Ctrl+Shift+T | Mở lại tab vừa đóng |
 | Ctrl+Enter | Mở thư mục đang chọn trong tab nền |
 | Ctrl+B | Hiện / ẩn ngăn điều hướng |
-| Alt+Q | Ngăn điều hướng: Truy cập nhanh ↔ Cây |
+| Alt+Q | Ngăn điều hướng: Truy cập nhanh ↔ Cây thư mục |
 | Alt+S | Bật / tắt chia đôi |
 | Alt+P / Alt+A | Mở / đóng khung Xem trước / khung Agent |
 | Ctrl+dấu phẩy | Mở / đóng Cài đặt |

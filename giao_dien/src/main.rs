@@ -47,6 +47,7 @@ mod kich_ban;
 mod keo_tab;
 mod lenh_tep;
 mod lien_ket;
+mod md_khoi;
 mod menu_moi;
 mod mang;
 mod thung_rac;

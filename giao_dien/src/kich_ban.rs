@@ -345,7 +345,7 @@ fn thuc_hien(ui: &CuaSo, bo: &BoDieuKhien, buoc: &str) -> Option<Duration> {
                         SendMessageW(h as _, WM_LBUTTONDOWN, 0x1, lp);
                         SendMessageW(h as _, WM_LBUTTONUP, 0, lp);
                     }
-                    println!("[bam-that] lan={lan}");
+                    println!("[bam-that] lan={lan} luc_ms={:.1}", crate::do_luong::ms_tu_luc_goi());
                 };
                 gui(0);
                 if cach == 0 {
@@ -396,7 +396,28 @@ fn thuc_hien(ui: &CuaSo, bo: &BoDieuKhien, buoc: &str) -> Option<Duration> {
         "agent-dinh-kem" => crate::agent_gd::dinh_kem(gia_tri.split('|').map(Into::into).collect()),
         "agent-bo-kem" => ui.global::<crate::AG>().invoke_bo_dinh_kem(so),
         "agent-dung" => gd.invoke_dung_agent(),
+        // Like Esc / the Stop button (asks first after a long think); answer the question with
+        // "agent-tra-loi-dung:1" (stop) or ":0" (keep waiting); "agent-gui-ngay:text" is Ctrl+Enter.
+        // Như Esc / nút Dừng (nghĩ lâu thì hỏi trước); trả lời bằng "agent-tra-loi-dung:1" (dừng)
+        // hoặc ":0" (chờ tiếp); "agent-gui-ngay:câu" là Ctrl+Enter.
+        "agent-xin-dung" => ui.global::<crate::AG>().invoke_dung(),
+        "agent-tra-loi-dung" => ui.global::<crate::AG>().invoke_tra_loi_dung(so == 1),
+        "agent-gui-ngay" => ui.global::<crate::AG>().invoke_gui_ngay(gia_tri.into()),
         "agent-thu-lai" => gd.invoke_thu_lai_agent(),
+        // Model / reasoning level on a CLI's card: "agent-mo-hinh:1|claude-opus-5-5-medium",
+        // "agent-no-luc:1|4" (cli 0 Claude Code, 1 Antigravity; level 0 default, 1 low … 5 max).
+        // Mô hình / mức suy luận trên thẻ của một CLI: "agent-mo-hinh:1|claude-opus-5-5-medium",
+        // "agent-no-luc:1|4" (cli 0 Claude Code, 1 Antigravity; mức 0 mặc định, 1 low … 5 max).
+        "agent-mo-hinh" | "agent-no-luc" => {
+            let (cli, gt) = gia_tri.split_once('|').unwrap_or((gia_tri, ""));
+            let cli = cli.trim().parse().unwrap_or(0);
+            let ag = ui.global::<crate::AG>();
+            if ten == "agent-mo-hinh" {
+                ag.invoke_dat_mo_hinh(cli, gt.trim().into());
+            } else {
+                ag.invoke_dat_no_luc(cli, gt.trim().parse().unwrap_or(0));
+            }
+        }
         "bo-buoc" => gd.invoke_bo_buoc(so),
         "lam" => gd.invoke_lam_ke_hoach(),
         "xac-nhan" => gd.invoke_xac_nhan_lam(),
@@ -478,6 +499,14 @@ fn thuc_hien(ui: &CuaSo, bo: &BoDieuKhien, buoc: &str) -> Option<Duration> {
                 bo.nho_doi_ghim(std::path::Path::new(gia_tri.trim()), true);
             }
         }
+        // Home: type filter of Recent ("loc-gan-day:6" = drawings).
+        // Trang chủ: bộ lọc loại của Gần đây ("loc-gan-day:6" = bản vẽ).
+        "loc-gan-day" => gd.invoke_lenh_trang_chu(format!("loc_gan_day:{so}").into()),
+        // Quick look: view ("xn-che-do:2" = side by side), formatting at the start of the text
+        // ("xn-dinh-dang:h2").
+        // Xem nhanh: chế độ ("xn-che-do:2" = song song), định dạng ở đầu chữ ("xn-dinh-dang:h2").
+        "xn-che-do" => ui.global::<crate::XN>().invoke_doi_che_do(so),
+        "xn-dinh-dang" => ui.global::<crate::XN>().invoke_dinh_dang(gia_tri.trim().into(), 0, 0),
         "trang-cai-dat" => gd.invoke_mo_trang_cai_dat(),
         "trang-cai-dat-nhom" => gd.set_nhom_cai_dat(so),
         "trang-cai-dat-tim" => gd.set_tim_cai_dat(gia_tri.trim().into()),

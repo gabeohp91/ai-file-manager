@@ -610,6 +610,9 @@ export component NganDanhSach inherits Rectangle {
                 visible: root.kieu_hang && !root.co_nhom && root.la_ds;
                 for dong[i] in (root.kieu_hang && !root.co_nhom ? root.hang : []): HangDanhSach {
                     height: root.cao_dong;
+                    // The row being renamed is drawn last: its box may grow over the rows below.
+                    // Hàng đang đổi tên vẽ sau cùng: ô của nó có thể giãn đè lên các hàng dưới.
+                    z: self.dang_doi_ten ? 1 : 0;
                     du_lieu: dong;
                     dang_chon: dong.chon;
                     dang_doi_ten: GD.doi_ten_ngan == root.so && GD.doi_ten_hang == i && !root.ngan.la_tim;
@@ -649,6 +652,7 @@ export component NganDanhSach inherits Rectangle {
                 visible: root.luoi && !root.co_nhom;
                 for dong_luoi[r] in (root.luoi && !root.co_nhom ? root.so_hang_luoi : 0): HorizontalLayout {
                     height: root.cao_o;
+                    z: GD.doi_ten_ngan == root.so && GD.doi_ten_hang >= r * root.so_cot && GD.doi_ten_hang < (r + 1) * root.so_cot ? 1 : 0;
                     padding-left: Cot.le;
                     padding-right: Cot.le;
                     alignment: start;
@@ -656,6 +660,7 @@ export component NganDanhSach inherits Rectangle {
                     // Các cột giãn đều cho hết bề ngang (không hở bên phải).
                     for cot_luoi[c] in root.so_cot: Rectangle {
                         width: root.rong_o;
+                        z: GD.doi_ten_ngan == root.so && GD.doi_ten_hang == r * root.so_cot + c ? 1 : 0;
                         if r * root.so_cot + c < root.hang.length: OTheoKieu {
                             width: root.rong_o;
                             height: root.cao_o;
@@ -678,6 +683,7 @@ export component NganDanhSach inherits Rectangle {
                 visible: root.co_nhom;
                 for d[i] in (root.co_nhom ? root.dong : []): Rectangle {
                     height: d.la_nhom ? Token.cao_nhom : root.kieu_hang ? root.cao_dong : root.cao_o;
+                    z: !d.la_nhom && GD.doi_ten_ngan == root.so && GD.doi_ten_hang >= d.dau && GD.doi_ten_hang < d.dau + max(1, d.so_o) ? 1 : 0;
                     // Drag-select asks where the rows on screen really are.
                     // Quét chọn hỏi các dòng đang hiện thật sự ở đâu.
                     property <int> nhip: GD.quet_nhip;
@@ -735,6 +741,7 @@ export component NganDanhSach inherits Rectangle {
                         alignment: start;
                         for c in d.so_o: OTheoKieu {
                             width: root.rong_o;
+                            z: GD.doi_ten_ngan == root.so && GD.doi_ten_hang == d.dau + c ? 1 : 0;
                             height: root.cao_o;
                             so: root.so;
                             chi_so: d.dau + c;
@@ -762,6 +769,7 @@ export component NganDanhSach inherits Rectangle {
                 content-height: self.height;
                 for k in (root.ds ? max(0, root.so_cot_thay_ds) : 0): TouchArea {
                     x: (root.cot_dau_ds + k) * Token.rong_cot_ds;
+                    z: GD.doi_ten_ngan == root.so && GD.doi_ten_hang >= (root.cot_dau_ds + k) * root.so_hang_ds && GD.doi_ten_hang < (root.cot_dau_ds + k + 1) * root.so_hang_ds ? 1 : 0;
                     y: 0;
                     width: Token.rong_cot_ds;
                     height: khung_ds.height;
@@ -778,6 +786,7 @@ export component NganDanhSach inherits Rectangle {
                     for r in max(0, min(root.so_hang_ds, root.hang.length - (root.cot_dau_ds + k) * root.so_hang_ds)): OTheoKieu {
                         x: Token.k1;
                         y: r * Token.cao_hang;
+                        z: GD.doi_ten_ngan == root.so && GD.doi_ten_hang == (root.cot_dau_ds + k) * root.so_hang_ds + r ? 1 : 0;
                         width: Token.rong_cot_ds - Token.k2;
                         height: Token.cao_hang;
                         so: root.so;

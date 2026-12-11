@@ -177,7 +177,7 @@ export component OVua inherits NenO {
             vertical-stretch: 1;
             alignment: start;
             ODoiTen {
-                height: Token.cao_nho;
+                cao_dong: Token.cao_nho;
                 co_chu: Token.co_nhan;
                 canh: center;
             }
@@ -234,9 +234,12 @@ export component ONho inherits NenO {
         }
         if root.dang_doi_ten: VerticalLayout {
             horizontal-stretch: 1;
-            alignment: center;
+            // Start, not center: a long name grows the box downward only.
+            // Đầu, không giữa: tên dài chỉ làm ô giãn xuống dưới.
+            alignment: start;
+            padding-top: Token.k1 / 2;
             ODoiTen {
-                height: Token.cao_hang - Token.k1;
+                cao_dong: Token.cao_hang - Token.k1;
             }
         }
     }
@@ -284,7 +287,7 @@ export component OTile inherits NenO {
                 opacity: root.du_lieu.an ? Token.mo_an : 1;
             }
             if root.dang_doi_ten: ODoiTen {
-                height: Token.cao_nho;
+                cao_dong: Token.cao_nho;
             }
             Text {
                 text: root.du_lieu.loai;
@@ -364,7 +367,7 @@ export component ONoiDung inherits NenO {
                 opacity: root.du_lieu.an ? Token.mo_an : 1;
             }
             if root.dang_doi_ten: ODoiTen {
-                height: Token.cao_nho;
+                cao_dong: Token.cao_nho;
             }
             Text {
                 text: root.du_lieu.vi_tri == "" ? root.du_lieu.loai : root.du_lieu.loai + "  ·  " + root.du_lieu.vi_tri;

@@ -1,29 +1,53 @@
 // "Quick look" (Space on a selected item, src/xem_nhanh.rs): a large sheet over the window showing the
 // whole item. Pictures and documents (Word, Excel, PowerPoint, PDF…) use the same drawing as the
 // Preview pane, at the size of the sheet, pages turned with ← / →. Text files are read in full; .txt,
-// .md and .csv can be edited here, in two views: Raw (the text itself, editable) and Formatted
-// (Markdown laid out, CSV as a table, plain text wrapped for reading).
+// .md and .csv can be edited here. Views: Formatted (Markdown laid out block by block, CSV as a
+// table, plain text wrapped for reading), Raw (the text itself, editable) and, for Markdown,
+// Side by side (raw on the left, formatted on the right, updated while typing). In Raw and Side by
+// side a Markdown file gets a formatting bar (bold, italic, headings, lists, tasks, quote, code,
+// link, table, rule; Ctrl+B / Ctrl+I / Ctrl+K). The footer tells whether the text is saved.
 // Keys: Space / Esc close (when not typing in the text), ← / → pages, ↑ / ↓ the item before / after,
 // Ctrl+S saves.
 // "Xem nhanh" (phím cách trên mục đang chọn, src/xem_nhanh.rs): một tấm lớn phủ cửa sổ, hiện trọn
 // mục. Hình và tài liệu (Word, Excel, PowerPoint, PDF…) dùng đúng cách vẽ của khung Xem trước, theo
-// cỡ của tấm, lật trang bằng ← / →. Tệp chữ đọc trọn; .txt, .md và .csv sửa được ngay tại đây, với
-// hai chế độ: Thô (chính chữ trong tệp, sửa được) và Định dạng (Markdown đã dàn, CSV thành bảng,
-// chữ thường xuống dòng cho dễ đọc).
+// cỡ của tấm, lật trang bằng ← / →. Tệp chữ đọc trọn; .txt, .md và .csv sửa được ngay tại đây. Các
+// chế độ: Định dạng (Markdown dàn theo từng khối, CSV thành bảng, chữ thường xuống dòng cho dễ
+// đọc), Thô (chính chữ trong tệp, sửa được) và, với Markdown, Song song (thô bên trái, định dạng bên
+// phải, cập nhật khi gõ). Ở Thô và Song song, tệp Markdown có thanh định dạng (đậm, nghiêng, tiêu
+// đề, danh sách, việc, trích dẫn, mã, liên kết, bảng, vạch kẻ; Ctrl+B / Ctrl+I / Ctrl+K). Chân tấm
+// cho biết chữ đã lưu hay chưa.
 // Phím: cách / Esc đóng (khi không đang gõ trong chữ), ← / → lật trang, ↑ / ↓ mục trước / sau,
 // Ctrl+S lưu.
 
-import { ScrollView, TextEdit } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
 import { Token } from "token.slint";
 import { BieuTuong, KyHieu } from "bieu_tuong.slint";
 import { NutBieuTuong, NutVien } from "co_ban.slint";
 import { PhanDoan } from "phan_doan.slint";
 import { GD } from "trang_thai.slint";
-import { DoanGD } from "agent_tt.slint";
 
 // One row of a CSV table. / Một hàng của bảng CSV.
 export struct HangBangGD {
     o: [string],
+}
+
+// One block of formatted Markdown (src/md_khoi.rs). kieu: 0 paragraph, 1 heading (cap = level),
+// 2 list item (cap = depth, dau = marker, viec = task box 0 none / 1 open / 2 done), 4 code,
+// 5 table (bang, rong_cot in px), 6 rule. trich: quote depth.
+// Một khối Markdown đã dàn (src/md_khoi.rs). kieu: 0 đoạn, 1 tiêu đề (cap = cấp), 2 mục danh sách
+// (cap = độ sâu, dau = dấu, viec = ô việc 0 không / 1 chưa xong / 2 xong), 4 mã, 5 bảng (bang,
+// rong_cot theo px), 6 vạch kẻ. trich: độ sâu trích dẫn.
+export struct KhoiMdGD {
+    kieu: int,
+    cap: int,
+    trich: int,
+    dau: string,
+    viec: int,
+    chu: styled-text,
+    tho: string,
+    ngon_ngu: string,
+    bang: [HangBangGD],
+    rong_cot: [int],
 }
 
 export global XN {
@@ -35,9 +59,9 @@ export global XN {
     // 3 .csv / .tsv, 4 tệp chữ khác (chỉ xem).
     in property <int> loai;
     in property <bool> chi_doc;
-    // Formatted view: Markdown segments; CSV rows (the first one is the header) and column widths (px).
-    // Chế độ định dạng: các đoạn Markdown; các hàng CSV (hàng đầu là tiêu đề) và bề rộng cột (px).
-    in property <[DoanGD]> doan;
+    // Formatted view: Markdown blocks; CSV rows (the first one is the header) and column widths (px).
+    // Chế độ định dạng: các khối Markdown; các hàng CSV (hàng đầu là tiêu đề) và bề rộng cột (px).
+    in property <[KhoiMdGD]> khoi;
     in property <[HangBangGD]> bang;
     in property <[int]> rong_cot;
     in property <string> chu_bang;
@@ -48,11 +72,20 @@ export global XN {
     // Closing with unsaved changes: ask first.
     // Đóng khi còn thay đổi chưa lưu: hỏi trước.
     in property <bool> hoi_dong;
+    // Saved at least once since loaded (the footer then says "Saved"). / Đã lưu ít nhất một lần từ lúc nạp.
+    in property <bool> da_luu;
+    // Selection to put back in the editor after a formatting edit (byte offsets); `lan_chon` grows
+    // each time so the editor applies it.
+    // Vùng chọn đặt lại vào ô sửa sau một thao tác định dạng (vị trí byte); `lan_chon` tăng mỗi lần
+    // để ô sửa áp nó.
+    in property <int> chon_dau;
+    in property <int> chon_cuoi;
+    in property <int> lan_chon;
 
     // ----- Shared with Rust -----
     // ----- Dùng chung với Rust -----
-    // The text (raw); `doi`: edited since loaded or saved. `che_do`: 0 raw, 1 formatted.
-    // Chữ (thô); `doi`: đã sửa từ lúc nạp hay lưu. `che_do`: 0 thô, 1 định dạng.
+    // The text (raw); `doi`: edited since loaded or saved. `che_do`: 0 raw, 1 formatted, 2 side by side (Markdown).
+    // Chữ (thô); `doi`: đã sửa từ lúc nạp hay lưu. `che_do`: 0 thô, 1 định dạng, 2 song song (Markdown).
     in-out property <string> chu;
     in-out property <bool> doi;
     in-out property <int> che_do;
@@ -61,6 +94,254 @@ export global XN {
     callback luu_dong();
     callback bo_thay_doi();
     callback doi_che_do(int);
+    // The text was typed in (Rust refreshes the side-by-side view a moment later).
+    // Chữ vừa được gõ (Rust làm mới chế độ song song sau một lát).
+    callback sua();
+    // Formatting bar: kind ("dam", "h1", "ds"…), selection anchor and cursor (byte offsets).
+    // Thanh định dạng: loại ("dam", "h1", "ds"…), điểm neo và con trỏ của vùng chọn (vị trí byte).
+    callback dinh_dang(string, int, int);
+    callback mo_lien_ket(string);
+}
+
+// Text editor: wraps, scrolls to the cursor, Ctrl+B / Ctrl+I / Ctrl+K for Markdown.
+// Ô sửa chữ: xuống dòng, cuộn theo con trỏ, Ctrl+B / Ctrl+I / Ctrl+K cho Markdown.
+component OSua inherits Rectangle {
+    in property <bool> chi_doc;
+    in property <bool> md;
+    background: Token.nen;
+    public function ap(kieu: string) {
+        XN.dinh_dang(kieu, o.anchor-position-byte-offset, o.cursor-position-byte-offset);
+    }
+    property <int> lan: XN.lan_chon;
+    changed lan => {
+        o.set-selection-offsets(XN.chon_dau, XN.chon_cuoi);
+        o.focus();
+    }
+    khung := ScrollView {
+        width: parent.width;
+        height: parent.height;
+        content-height: max(o.preferred-height + 2 * Token.k3, self.visible-height);
+        o := TextInput {
+            x: Token.k4;
+            y: Token.k3;
+            width: khung.visible-width - Token.k4 - Token.k3;
+            single-line: false;
+            wrap: word-wrap;
+            text <=> XN.chu;
+            read-only: root.chi_doc;
+            font-size: Token.co_than;
+            font-family: root.md ? Token.phong_ma : Token.phong_chu;
+            color: Token.chu;
+            selection-background-color: Token.boi_den;
+            selection-foreground-color: Token.chu;
+            edited => {
+                XN.doi = true;
+                XN.sua();
+            }
+            // Keep the line being typed in view. / Giữ dòng đang gõ trong tầm nhìn.
+            cursor-position-changed(p) => {
+                let tren = p.y + self.y;
+                let duoi = tren + self.font-size * 1.6;
+                if (tren < -khung.content-y) {
+                    khung.content-y = -tren;
+                } else if (duoi > khung.visible-height - khung.content-y) {
+                    khung.content-y = khung.visible-height - duoi;
+                }
+            }
+            key-pressed(e) => {
+                if (root.md && e.modifiers.control && !e.modifiers.alt && !e.modifiers.shift) {
+                    if (e.text == "b" || e.text == "B") {
+                        root.ap("dam");
+                        return accept;
+                    }
+                    if (e.text == "i" || e.text == "I") {
+                        root.ap("nghieng");
+                        return accept;
+                    }
+                    if (e.text == "k" || e.text == "K") {
+                        root.ap("lien_ket");
+                        return accept;
+                    }
+                }
+                reject
+            }
+        }
+    }
+}
+
+// A button of the formatting bar: short text or a glyph. / Một nút của thanh định dạng: chữ ngắn hoặc ký hiệu.
+component NutDinhDang inherits Rectangle {
+    in property <string> chu;
+    in property <string> ky_hieu;
+    in property <string> goi_y;
+    in property <bool> dam;
+    in property <bool> nghieng;
+    callback bam();
+    width: max(Token.cao_chip, noi.preferred-width + 2 * Token.k2);
+    height: Token.cao_chip;
+    border-radius: Token.bo_nut;
+    background: vung.pressed ? Token.nhan_xuong : vung.has-hover ? Token.ro : Token.trong;
+    accessible-role: button;
+    accessible-label: root.goi_y;
+    noi := HorizontalLayout {
+        alignment: center;
+        if root.ky_hieu != "": BieuTuong {
+            ky_hieu: root.ky_hieu;
+            color: Token.chu;
+        }
+        if root.ky_hieu == "": Text {
+            text: root.chu;
+            font-size: Token.co_nut;
+            font-weight: root.dam ? Token.dam : Token.thuong;
+            font-italic: root.nghieng;
+            color: Token.chu;
+            vertical-alignment: center;
+        }
+    }
+    vung := TouchArea {
+        clicked => {
+            root.bam();
+        }
+    }
+    if vung.has-hover && root.goi_y != "": Rectangle {
+        y: root.height + Token.k1;
+        x: 0;
+        z: 20;
+        width: goi.preferred-width + 2 * Token.k2;
+        height: goi.preferred-height + Token.k1 * 2;
+        border-radius: Token.bo_28;
+        background: Token.mat_3;
+        goi := Text {
+            text: root.goi_y;
+            font-size: Token.co_nhan;
+            color: Token.chu;
+        }
+    }
+}
+
+// A table (CSV, or a Markdown table): rows of cells, the first row is the header.
+// Một bảng (CSV, hoặc bảng Markdown): các hàng ô, hàng đầu là tiêu đề.
+component Bang inherits VerticalLayout {
+    in property <[HangBangGD]> hang;
+    in property <[int]> rong_cot;
+    alignment: start;
+    for h[i] in root.hang: Rectangle {
+        background: i == 0 ? Token.mat_3 : Math.mod(i, 2) == 0 ? Token.mat_2 : Token.trong;
+        HorizontalLayout {
+            alignment: start;
+            for o[j] in h.o: Rectangle {
+                width: root.rong_cot[j] * 1px;
+                height: Token.cao_nho + Token.k1;
+                border-width: Token.net / 2;
+                border-color: Token.vien;
+                Text {
+                    x: Token.k2;
+                    width: parent.width - 2 * Token.k2;
+                    text: o;
+                    font-size: Token.co_nhan;
+                    font-weight: i == 0 ? Token.dam : Token.thuong;
+                    color: Token.chu;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}
+
+// Markdown laid out block by block. / Markdown dàn theo từng khối.
+component KhungMd inherits Rectangle {
+    background: Token.nen;
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+        VerticalLayout {
+            alignment: start;
+            padding: Token.k5;
+            padding-top: Token.k4;
+            spacing: Token.k2;
+            for k[i] in XN.khoi: HorizontalLayout {
+                // Space above a heading; list items of one list stay close.
+                // Khoảng trên tiêu đề; các mục của một danh sách nằm sát nhau.
+                padding-top: k.kieu == 1 && i > 0 ? (k.cap <= 2 ? Token.k4 : Token.k3) : 0px;
+                padding-left: (k.kieu == 2 ? k.cap * Token.k5 : 0px);
+                spacing: Token.k3;
+                // Quote bar. / Thanh trích dẫn.
+                if k.trich > 0: Rectangle {
+                    width: Token.k1;
+                    border-radius: Token.k1 / 2;
+                    background: Token.nhan;
+                    opacity: 0.6;
+                }
+                // List marker or task box. / Dấu danh sách hoặc ô việc.
+                if k.kieu == 2: VerticalLayout {
+                    alignment: start;
+                    width: Token.k5;
+                    if k.viec == 0: Text {
+                        text: k.dau;
+                        font-size: Token.co_than;
+                        color: Token.chu_2;
+                        horizontal-alignment: right;
+                    }
+                    if k.viec > 0: BieuTuong {
+                        height: Token.co_than * 1.4;
+                        ky_hieu: k.viec == 2 ? "\u{E73A}" : "\u{E739}";
+                        color: k.viec == 2 ? Token.nhan : Token.chu_2;
+                    }
+                }
+                if k.kieu == 0 || k.kieu == 1 || k.kieu == 2: VerticalLayout {
+                    horizontal-stretch: 1;
+                    StyledText {
+                        text: k.chu;
+                        default-color: k.trich > 0 ? Token.chu_2 : Token.chu;
+                        default-font-size: k.kieu != 1 ? Token.co_than : k.cap == 1 ? Token.co_than * 1.9 : k.cap == 2 ? Token.co_than * 1.5 : k.cap == 3 ? Token.co_than * 1.25 : Token.co_than * 1.08;
+                        default-font-family: Token.phong_chu;
+                        link-color: Token.nhan;
+                        selectable: true;
+                        selection-background-color: Token.boi_den;
+                        selection-foreground-color: Token.chu;
+                        link-clicked(lk) => {
+                            XN.mo_lien_ket(lk);
+                        }
+                    }
+                    // Headings 1 and 2 are underlined, like GitHub. / Tiêu đề 1 và 2 có gạch dưới, như GitHub.
+                    if k.kieu == 1 && k.cap <= 2: Rectangle {
+                        height: Token.net;
+                        background: Token.vien;
+                    }
+                }
+                if k.kieu == 4: Rectangle {
+                    horizontal-stretch: 1;
+                    border-radius: Token.bo_28;
+                    background: Token.mat_3;
+                    VerticalLayout {
+                        padding: Token.k3;
+                        Text {
+                            text: k.tho;
+                            font-family: Token.phong_ma;
+                            font-size: Token.co_nut;
+                            color: Token.chu;
+                            wrap: char-wrap;
+                        }
+                    }
+                }
+                if k.kieu == 5: Bang {
+                    horizontal-stretch: 1;
+                    hang: k.bang;
+                    rong_cot: k.rong_cot;
+                }
+                if k.kieu == 6: VerticalLayout {
+                    horizontal-stretch: 1;
+                    padding-top: Token.k2;
+                    padding-bottom: Token.k2;
+                    Rectangle {
+                        height: Token.net;
+                        background: Token.vien;
+                    }
+                }
+            }
+        }
+    }
 }
 
 component Bao inherits Rectangle {
@@ -84,6 +365,12 @@ component Bao inherits Rectangle {
 export component KhungXemNhanh inherits Rectangle {
     property <bool> co_chu: XN.loai > 0;
     property <bool> sua_duoc: XN.loai >= 1 && XN.loai <= 3 && !XN.chi_doc;
+    property <bool> la_md: XN.loai == 2;
+    // Views in the order of the switch: Formatted, Raw, then Side by side for Markdown.
+    // Các chế độ theo thứ tự trên công tắc: Định dạng, Thô, rồi Song song với Markdown.
+    property <int> o_cong_tac: XN.che_do == 1 ? 0 : XN.che_do == 0 ? 1 : 2;
+    // The raw text is on screen (Raw, or Side by side). / Chữ thô đang hiện (Thô, hoặc Song song).
+    property <bool> dang_sua: root.co_chu && (XN.che_do == 0 || XN.che_do == 2);
     background: #00000080;
 
     // Click outside the sheet: close. / Bấm ra ngoài tấm: đóng.
@@ -214,16 +501,28 @@ export component KhungXemNhanh inherits Rectangle {
                     }
 
                     if root.co_chu: PhanDoan {
-                        muc: [@tr("Raw"), @tr("Formatted")];
-                        chon: XN.che_do;
+                        muc: root.la_md ? [@tr("Formatted"), @tr("Raw"), @tr("Side by side")] : [@tr("Formatted"), @tr("Raw")];
+                        chon: root.o_cong_tac;
                         doi(i) => {
-                            XN.doi_che_do(i);
+                            XN.doi_che_do(i == 0 ? 1 : i == 1 ? 0 : 2);
                         }
                     }
 
-                    if root.sua_duoc && XN.doi: NutVien {
+                    // Formatted view of an editable file: one click to start editing.
+                    // Chế độ định dạng của tệp sửa được: một cú bấm là bắt đầu sửa.
+                    if root.sua_duoc && XN.che_do == 1: NutVien {
+                        chu: @tr("Edit");
+                        ky_hieu: "\u{E70F}";
+                        goi_y: root.la_md ? @tr("Edit with the formatted view beside it") : @tr("Edit the text");
+                        bam => {
+                            XN.doi_che_do(root.la_md ? 2 : 0);
+                        }
+                    }
+
+                    if root.sua_duoc && root.dang_sua: NutVien {
                         chu: @tr("Save");
-                        kieu: 0;
+                        kieu: XN.doi ? 0 : 1;
+                        mo: !XN.doi;
                         goi_y: "Ctrl+S";
                         bam => {
                             XN.luu();
@@ -299,6 +598,135 @@ export component KhungXemNhanh inherits Rectangle {
                     kieu: XN.kieu_bao;
                 }
 
+                // Formatting bar (Markdown being edited). / Thanh định dạng (Markdown đang sửa).
+                if root.la_md && root.sua_duoc && root.dang_sua: Rectangle {
+                    height: Token.cao_chip + 2 * Token.k1;
+                    border-radius: Token.bo_28;
+                    background: Token.mat_2;
+                    z: 5;
+                    HorizontalLayout {
+                        padding: Token.k1;
+                        padding-left: Token.k2;
+                        spacing: Token.k1;
+                        alignment: start;
+                        NutDinhDang {
+                            chu: "B";
+                            dam: true;
+                            goi_y: @tr("Bold (Ctrl+B)");
+                            bam => {
+                                o_sua.ap("dam");
+                            }
+                        }
+                        NutDinhDang {
+                            chu: "I";
+                            nghieng: true;
+                            goi_y: @tr("Italic (Ctrl+I)");
+                            bam => {
+                                o_sua.ap("nghieng");
+                            }
+                        }
+                        NutDinhDang {
+                            chu: "S";
+                            goi_y: @tr("Strikethrough");
+                            bam => {
+                                o_sua.ap("gach");
+                            }
+                        }
+                        Rectangle {
+                            width: Token.net;
+                            background: Token.vien;
+                        }
+                        NutDinhDang {
+                            chu: "H1";
+                            dam: true;
+                            goi_y: @tr("Heading 1");
+                            bam => {
+                                o_sua.ap("h1");
+                            }
+                        }
+                        NutDinhDang {
+                            chu: "H2";
+                            dam: true;
+                            goi_y: @tr("Heading 2");
+                            bam => {
+                                o_sua.ap("h2");
+                            }
+                        }
+                        NutDinhDang {
+                            chu: "H3";
+                            dam: true;
+                            goi_y: @tr("Heading 3");
+                            bam => {
+                                o_sua.ap("h3");
+                            }
+                        }
+                        Rectangle {
+                            width: Token.net;
+                            background: Token.vien;
+                        }
+                        NutDinhDang {
+                            chu: "•";
+                            goi_y: @tr("Bulleted list");
+                            bam => {
+                                o_sua.ap("ds");
+                            }
+                        }
+                        NutDinhDang {
+                            chu: "1.";
+                            goi_y: @tr("Numbered list");
+                            bam => {
+                                o_sua.ap("so");
+                            }
+                        }
+                        NutDinhDang {
+                            ky_hieu: "\u{E73A}";
+                            goi_y: @tr("Task list");
+                            bam => {
+                                o_sua.ap("viec");
+                            }
+                        }
+                        NutDinhDang {
+                            chu: "❝";
+                            goi_y: @tr("Quote");
+                            bam => {
+                                o_sua.ap("trich");
+                            }
+                        }
+                        Rectangle {
+                            width: Token.net;
+                            background: Token.vien;
+                        }
+                        NutDinhDang {
+                            chu: "</>";
+                            goi_y: @tr("Code");
+                            bam => {
+                                o_sua.ap("ma");
+                            }
+                        }
+                        NutDinhDang {
+                            ky_hieu: KyHieu.lien_ket;
+                            goi_y: @tr("Link (Ctrl+K)");
+                            bam => {
+                                o_sua.ap("lien_ket");
+                            }
+                        }
+                        NutDinhDang {
+                            chu: @tr("Table");
+                            goi_y: @tr("Insert a table");
+                            bam => {
+                                o_sua.ap("bang");
+                            }
+                        }
+                        NutDinhDang {
+                            chu: "—";
+                            goi_y: @tr("Horizontal rule");
+                            bam => {
+                                o_sua.ap("vach");
+                            }
+                        }
+                    }
+                }
+
                 // ----- Content -----
                 // ----- Nội dung -----
                 than := Rectangle {
@@ -320,55 +748,36 @@ export component KhungXemNhanh inherits Rectangle {
                         GD.dat_o_xem(self.o_rong, self.o_cao, self.o_cao);
                     }
 
-                    // Raw text: editable for .txt, .md, .csv.
-                    // Chữ thô: sửa được với .txt, .md, .csv.
-                    if root.co_chu && XN.che_do == 0: TextEdit {
-                        width: parent.width;
+                    // Raw text, editable for .txt, .md, .csv; for Markdown side by side with the
+                    // formatted view.
+                    // Chữ thô, sửa được với .txt, .md, .csv; với Markdown thì song song với bản định dạng.
+                    o_sua := OSua {
+                        x: 0;
+                        y: 0;
+                        visible: root.dang_sua;
+                        width: XN.che_do == 2 ? (parent.width - Token.net) / 2 : parent.width;
                         height: parent.height;
-                        text <=> XN.chu;
-                        read-only: !root.sua_duoc;
-                        wrap: word-wrap;
-                        font-size: Token.co_nut;
-                        edited(t) => {
-                            XN.doi = true;
-                        }
+                        chi_doc: !root.sua_duoc;
+                        md: root.la_md;
+                    }
+                    if root.co_chu && XN.che_do == 2: Rectangle {
+                        x: (parent.width - Token.net) / 2;
+                        y: 0;
+                        width: Token.net;
+                        height: parent.height;
+                        background: Token.vien;
+                    }
+                    if root.co_chu && XN.che_do == 2 && root.la_md: KhungMd {
+                        x: (parent.width + Token.net) / 2;
+                        y: 0;
+                        width: (parent.width - Token.net) / 2;
+                        height: parent.height;
                     }
 
                     // Formatted Markdown. / Markdown đã dàn.
-                    if root.co_chu && XN.che_do == 1 && XN.loai == 2: ScrollView {
+                    if root.co_chu && XN.che_do == 1 && root.la_md: KhungMd {
                         width: parent.width;
                         height: parent.height;
-                        VerticalLayout {
-                            alignment: start;
-                            padding: Token.k4;
-                            spacing: Token.k3;
-                            for d in XN.doan: VerticalLayout {
-                                if !d.ma: StyledText {
-                                    text: d.chu;
-                                    default-color: Token.chu;
-                                    default-font-size: Token.co_than;
-                                    default-font-family: Token.phong_chu;
-                                    link-color: Token.nhan;
-                                    selectable: true;
-                                    selection-background-color: Token.boi_den;
-                                    selection-foreground-color: Token.chu;
-                                }
-                                if d.ma: Rectangle {
-                                    border-radius: Token.bo_28;
-                                    background: Token.mat_3;
-                                    VerticalLayout {
-                                        padding: Token.k3;
-                                        Text {
-                                            text: d.tho;
-                                            font-family: Token.phong_ma;
-                                            font-size: Token.co_nut;
-                                            color: Token.chu;
-                                            wrap: char-wrap;
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
 
                     // CSV as a table: first row is the header. / CSV thành bảng: hàng đầu là tiêu đề.
@@ -380,27 +789,9 @@ export component KhungXemNhanh inherits Rectangle {
                             VerticalLayout {
                                 alignment: start;
                                 padding: Token.k2;
-                                for h[i] in XN.bang: Rectangle {
-                                    background: i == 0 ? Token.mat_3 : Math.mod(i, 2) == 0 ? Token.mat_2 : Token.trong;
-                                    HorizontalLayout {
-                                        alignment: start;
-                                        for o[j] in h.o: Rectangle {
-                                            width: XN.rong_cot[j] * 1px;
-                                            height: Token.cao_nho + Token.k1;
-                                            border-width: Token.net / 2;
-                                            border-color: Token.vien;
-                                            Text {
-                                                x: Token.k2;
-                                                width: parent.width - 2 * Token.k2;
-                                                text: o;
-                                                font-size: Token.co_nhan;
-                                                font-weight: i == 0 ? Token.dam : Token.thuong;
-                                                color: Token.chu;
-                                                vertical-alignment: center;
-                                                overflow: elide;
-                                            }
-                                        }
-                                    }
+                                Bang {
+                                    hang: XN.bang;
+                                    rong_cot: XN.rong_cot;
                                 }
                             }
                         }
@@ -541,8 +932,16 @@ export component KhungXemNhanh inherits Rectangle {
                         overflow: elide;
                     }
 
+                    // Save state of an editable text. / Trạng thái lưu của chữ sửa được.
+                    if root.sua_duoc: Text {
+                        text: XN.doi ? @tr("● Not saved · Ctrl+S to save") : XN.da_luu ? @tr("✓ Saved") : root.dang_sua ? @tr("Editing · changes are saved with Ctrl+S") : @tr("Editable · choose Edit or Raw");
+                        font-size: Token.co_nhan;
+                        font-weight: XN.doi ? Token.dam : Token.thuong;
+                        color: XN.doi ? Token.luu_y : XN.da_luu ? Token.nhan : Token.chu_3;
+                    }
+
                     Text {
-                        text: root.sua_duoc ? @tr("Space / Esc close · ↑ ↓ other file · Ctrl+S save") : @tr("Space / Esc close · ← → page · ↑ ↓ other file");
+                        text: root.sua_duoc ? @tr("Esc close · ↑ ↓ other file") : @tr("Space / Esc close · ← → page · ↑ ↓ other file");
                         font-size: Token.co_nhan;
                         color: Token.chu_3;
                     }

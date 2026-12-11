@@ -1601,6 +1601,115 @@ component NoiDungAgent inherits VerticalLayout {
         }
     }
 
+    // What the running turn is doing right now (replaces a bare "running… N s").
+    // Lượt đang chạy đang làm gì (thay cho "đang chạy… N giây" trơn).
+    if root.dang_chay && AG.tien_do != "": HorizontalLayout {
+        padding-top: Token.k1;
+        spacing: Token.k2;
+        Rectangle {
+            width: Token.k2;
+            height: Token.k2;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.width / 2;
+            background: AG.tien_do_canh_bao ? Token.luu_y : Token.nhan;
+            // Breathes once a second while the turn runs: the app is not frozen.
+            // Nhịp mỗi giây khi lượt đang chạy: ứng dụng không bị treo.
+            opacity: 0.35 + 0.65 * abs(sin(mod(animation-tick(), 1600ms) / 1600ms * 180deg));
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: AG.tien_do;
+            font-size: Token.co_nhan;
+            color: AG.tien_do_canh_bao ? Token.luu_y : Token.chu_2;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+    }
+
+    // Stop asked while the model has been thinking for a while: stopping now throws that work away.
+    // Bấm dừng khi mô hình đã suy nghĩ một lúc: dừng lúc này là bỏ phần đó.
+    if AG.hoi_dung != "": Rectangle {
+        border-radius: Token.bo_the;
+        background: Token.mat;
+        border-width: Token.net;
+        border-color: Token.luu_y;
+        vertical-stretch: 0;
+        VerticalLayout {
+            alignment: start;
+            padding: Token.k3;
+            spacing: Token.k2;
+            Text {
+                text: AG.hoi_dung;
+                font-size: Token.co_nhan;
+                color: Token.chu;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: Token.k2;
+                alignment: end;
+                NutVien {
+                    chu: @tr("Keep waiting");
+                    kieu: 1;
+                    bam => {
+                        AG.tra_loi_dung(false);
+                        nhap.focus();
+                    }
+                }
+                NutVien {
+                    chu: @tr("Stop anyway");
+                    kieu: 2;
+                    bam => {
+                        AG.tra_loi_dung(true);
+                        nhap.focus();
+                    }
+                }
+            }
+        }
+    }
+
+    // Prompts typed during the turn: sent in order when it ends. Click to edit, × to remove.
+    // Các câu gõ trong lúc chạy lượt: gửi theo thứ tự khi lượt xong. Bấm để sửa, × để bỏ.
+    for c[i] in AG.hang_cho: Rectangle {
+        height: Token.cao_nho + Token.k1;
+        border-radius: Token.bo_nut;
+        background: vung_cho.has-hover ? Token.ro : Token.mat_3;
+        HorizontalLayout {
+            padding-left: Token.k2;
+            padding-right: Token.k1;
+            spacing: Token.k2;
+            Text {
+                text: @tr("Queued:");
+                font-size: Token.co_nhan;
+                font-weight: Token.dam;
+                color: Token.chu_2;
+                vertical-alignment: center;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: c;
+                font-size: Token.co_nhan;
+                color: Token.chu;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            NutBieuTuong {
+                ky_hieu: KyHieu.dong;
+                goi_y: @tr("Remove from the queue");
+                bam => {
+                    AG.bo_hang_cho(i);
+                }
+            }
+        }
+        vung_cho := TouchArea {
+            width: parent.width - Token.k8;
+            x: 0;
+            clicked => {
+                AG.sua_hang_cho(i);
+                nhap.focus();
+            }
+        }
+    }
+
     // Items selected in the file list: one click attaches them.
     // Mục đang chọn trong danh sách tệp: bấm một lần là đính kèm.
     if GD.so_chon > 0 && !GD.mo_rong_nhap: HorizontalLayout {
@@ -1660,6 +1769,15 @@ component NoiDungAgent inherits VerticalLayout {
             // Ctrl+Shift+Enter: mở rộng / thu lại ô nhập.
             if (su_kien.text == Key.Return && su_kien.modifiers.control && su_kien.modifiers.shift) {
                 GD.mo_rong_nhap = !GD.mo_rong_nhap;
+                return accept;
+            }
+            // Ctrl+Enter: stop the running turn and send this right away (Enter alone queues it).
+            // Ctrl+Enter: dừng lượt đang chạy và gửi câu này ngay (Enter thường thì xếp hàng chờ).
+            if (su_kien.text == Key.Return && su_kien.modifiers.control && !su_kien.modifiers.shift && !su_kien.modifiers.alt) {
+                if (nhap.preedit-text != "") {
+                    return reject;
+                }
+                AG.gui_ngay(AG.nhap);
                 return accept;
             }
             if (su_kien.text == Key.Return && !su_kien.modifiers.shift && !su_kien.modifiers.control && !su_kien.modifiers.alt) {
@@ -1810,9 +1928,9 @@ component NoiDungAgent inherits VerticalLayout {
                             }
                             changed has-hover => {
                                 if (self.has-hover) {
-                                    GoiY.bat(root.dang_chay ? @tr("Stop the running turn (Esc)") : @tr("Send (Enter)"), parent.absolute-position.x + parent.width / 2, parent.absolute-position.y + parent.height);
+                                    GoiY.bat(root.dang_chay ? @tr("Stop the turn (Esc). Enter queues a prompt, Ctrl+Enter stops and sends it now") : @tr("Send (Enter)"), parent.absolute-position.x + parent.width / 2, parent.absolute-position.y + parent.height);
                                 } else {
-                                    GoiY.tat(root.dang_chay ? @tr("Stop the running turn (Esc)") : @tr("Send (Enter)"));
+                                    GoiY.tat(root.dang_chay ? @tr("Stop the turn (Esc). Enter queues a prompt, Ctrl+Enter stops and sends it now") : @tr("Send (Enter)"));
                                 }
                             }
                         }

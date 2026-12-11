@@ -461,16 +461,22 @@ impl CauHinh {
             them("--settings");
             them(&s);
         }
-        if let Some(m) = self.mo_hinh.as_deref().filter(|m| !m.trim().is_empty()) {
-            them("--model");
-            them(m.trim());
-        }
         // Only a known value goes on the command line; Claude Code older than the checked
         // build has no `--effort` and would refuse to start.
         // Chỉ giá trị đã biết mới lên dòng lệnh; Claude Code cũ hơn bản đã kiểm chưa có
         // `--effort` và sẽ không chịu chạy.
         let co_no_luc = self.noi == NoiChay::Antigravity || self.ban.is_none_or(|b| b >= BAN_CO_AUTO);
-        if let Some(n) = self.no_luc.as_deref().map(str::trim).filter(|n| co_no_luc && NO_LUC.contains(n)) {
+        let no_luc = self.no_luc.as_deref().map(str::trim).filter(|n| co_no_luc && NO_LUC.contains(n));
+        if let Some(m) = self.mo_hinh.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+            // agy refuses an id that carries its own level (`claude-opus-5-5-medium`) next to
+            // another `--effort`: with a level to send, the id loses its level.
+            // agy từ chối mã đã mang sẵn mức (`claude-opus-5-5-medium`) đi cùng một `--effort`
+            // khác: khi có mức để gửi, mã được bỏ phần mức.
+            let m = if self.noi == NoiChay::Antigravity && no_luc.is_some() { crate::thong_tin::tach_muc(m).0 } else { m };
+            them("--model");
+            them(m);
+        }
+        if let Some(n) = no_luc {
             them("--effort");
             them(n);
         }
@@ -879,6 +885,24 @@ mod kiem_thu {
         assert_eq!(co(&cu), None);
         cu.ban = Some(BAN_CO_AUTO);
         assert_eq!(co(&cu).as_deref(), Some("max"));
+
+        // agy: an id with its level on the end loses it when another level is sent.
+        // agy: mã có mức ở cuối bị bỏ phần mức khi gửi một mức khác.
+        let mo_hinh = |ch: &CauHinh| {
+            let a = ch.doi_so();
+            a.iter().position(|s| s == "--model").map(|i| a[i + 1].to_string_lossy().into_owned())
+        };
+        let mut agy = cau_hinh(NoiChay::Antigravity, MucQuyen::ChiDoc);
+        agy.mo_hinh = Some("claude-opus-5-5-medium".into());
+        assert_eq!(mo_hinh(&agy).as_deref(), Some("claude-opus-5-5-medium"));
+        agy.no_luc = Some("high".into());
+        assert_eq!((mo_hinh(&agy).as_deref(), co(&agy).as_deref()), (Some("claude-opus-5-5"), Some("high")));
+        // Claude Code ids are never cut.
+        // Mã của Claude Code không bao giờ bị cắt.
+        let mut cc = cau_hinh(NoiChay::ClaudeCode, MucQuyen::ChiDoc);
+        cc.mo_hinh = Some("vi-du-high".into());
+        cc.no_luc = Some("low".into());
+        assert_eq!(mo_hinh(&cc).as_deref(), Some("vi-du-high"));
     }
 
     #[test]

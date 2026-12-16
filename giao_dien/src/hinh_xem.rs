@@ -64,6 +64,14 @@ pub fn o_tai_lieu() -> (u32, u32) {
 fn o_xem() -> (u32, u32) {
     O_XEM.lock().map(|o| *o).unwrap_or_default()
 }
+/// A file that was busy (still being written, locked) is tried again after these waits; the count
+/// starts over whenever the list changes or is refreshed.
+/// Tệp đang bận (còn đang ghi, bị khoá) được thử lại sau các khoảng chờ này; đếm lại từ đầu mỗi khi
+/// danh sách đổi hay được làm mới.
+const CHO_THU_LAI: [u64; 5] = [600, 1200, 2500, 5000, 10_000];
+/// More remembered file versions than this: forget those not on screen.
+/// Nhớ quá ngần này phiên bản tệp thì quên những tệp không còn trên màn hình.
+const TOI_DA_DAU: usize = 60_000;
 /// Merges results arriving close together into one redraw.
 /// Gộp các kết quả về gần nhau thành một lần vẽ lại.
 const GOP_VE: Duration = Duration::from_millis(40);
@@ -121,6 +129,18 @@ struct TrangThaiHinh {
     /// Transient error on the previous attempt: do not request again until the folder changes.
     /// Lỗi nhất thời ở lần thử trước: không xin lại tới khi đổi thư mục.
     tam_loi: HashSet<(String, u32)>,
+    /// Version of each file (modified date, size) its images were asked for: when it changes, every
+    /// image and "no image" of the old version is out of date.
+    /// Phiên bản (ngày sửa, kích thước) của từng tệp lúc xin hình: đổi thì mọi hình và ghi nhớ
+    /// "không có hình" của bản cũ đều hết đúng.
+    dau: HashMap<String, (i64, u64)>,
+    /// Grid images made from an older version, kept on screen until the new one arrives.
+    /// Hình lưới làm từ bản cũ của tệp, giữ trên màn hình tới khi có hình mới.
+    cu: HashSet<String>,
+    /// Retries done for busy files, and the last file asked for by the preview pane.
+    /// Số lần đã thử lại cho tệp bận, và tệp mà khung xem trước xin gần nhất.
+    lan_thu: usize,
+    tep_lon: String,
     /// Awaiting a result.
     /// Đang chờ kết quả.
     dang_xin: HashSet<(String, u32)>,
@@ -143,6 +163,7 @@ thread_local! {
     static HEN_VE: Timer = Timer::default();
     static HEN_MO: Timer = Timer::default();
     static HEN_O_XEM: Timer = Timer::default();
+    static HEN_THU: Timer = Timer::default();
     static LUOI: Cell<bool> = const { Cell::new(false) };
     static CHI_BIEU_TUONG: Cell<bool> = const { Cell::new(false) };
     static CO_LUOI: Cell<u32> = const { Cell::new(CO_NHO) };
@@ -229,7 +250,62 @@ fn tra_ve(mut h: HinhXong) {
     let _ = slint::invoke_from_event_loop(move || nhan(ve));
 }
 
+/// Notes the version of a file about to be shown; a different version drops what was made from the
+/// old one (the grid image stays until its replacement arrives).
+/// Ghi phiên bản của tệp sắp hiện; khác bản trước thì bỏ những gì làm từ bản cũ (hình lưới vẫn giữ
+/// tới khi có hình thay).
+fn ghi_dau(t: &mut TrangThaiHinh, k: &str, dau: (i64, u64)) {
+    if t.dau.get(k) == Some(&dau) {
+        return;
+    }
+    t.dau.insert(k.to_string(), dau);
+    if t.nho.contains_key(k) {
+        t.cu.insert(k.to_string());
+    }
+    if t.lon.remove(k).is_some() {
+        t.thu_tu_lon.retain(|x| x != k);
+    }
+    t.net.retain(|(x, _, _)| x != k);
+    if !t.khong.is_empty() {
+        let mut khoa_co = (k.to_string(), 0);
+        for co in [CO_NHO, 144, 192, CO_LON].into_iter().chain(CO_NET) {
+            khoa_co.1 = co;
+            t.khong.remove(&khoa_co);
+        }
+    }
+}
+
+/// A file was busy: try again shortly (without waiting for the user to refresh).
+/// Có tệp đang bận: lát nữa thử lại (không đợi người dùng làm mới).
+fn hen_thu_lai() {
+    let Some(cho) = TT.with(|t| CHO_THU_LAI.get(t.borrow().lan_thu).copied()) else { return };
+    HEN_THU.with(|h| {
+        if !h.running() {
+            h.start(TimerMode::SingleShot, Duration::from_millis(cho), thu_lai);
+        }
+    });
+}
+
+fn thu_lai() {
+    let co = co_luoi();
+    let (kho, ds) = TT.with(|t| {
+        let mut t = t.borrow_mut();
+        t.lan_thu += 1;
+        let ban = std::mem::take(&mut t.tam_loi);
+        let ds: Vec<String> = ban.into_iter().filter(|(_, c)| *c == co && luoi()).map(|(k, _)| k).collect();
+        t.dang_xin.extend(ds.iter().map(|k| (k.clone(), co)));
+        (t.kho.clone(), ds)
+    });
+    if let (Some(kho), false) = (kho, ds.is_empty()) {
+        kho.yeu_cau(ds.iter().map(PathBuf::from), co, UuTien::Cao);
+    }
+    // The preview pane asks for its own image again while redrawing.
+    // Khung xem trước tự xin lại hình của nó khi vẽ lại.
+    goi_ve(false);
+}
+
 fn nhan(ve: Ve) {
+    let mut ban = false;
     let can_ve = TT.with(|t| {
         let mut t = t.borrow_mut();
         let k = (ve.khoa.clone(), ve.co);
@@ -245,8 +321,10 @@ fn nhan(ve: Ve) {
                 let anh = Image::from_rgba8(bo_dem);
                 if ve.co == co_luoi && luoi() {
                     t.nho.insert(ve.khoa.clone(), anh.clone());
+                    t.cu.remove(&ve.khoa);
                     t.so_do.luoi_tao += 1;
                 }
+                t.khong.remove(&k);
                 if CO_NET.contains(&ve.co) {
                     t.net.retain(|(k, _, _)| *k != ve.khoa);
                     t.net.push_back((ve.khoa.clone(), ve.o, anh));
@@ -258,10 +336,14 @@ fn nhan(ve: Ve) {
                 }
             }
             None if ve.khong_co => {
+                if ve.co == co_luoi && t.cu.remove(&ve.khoa) {
+                    t.nho.remove(&ve.khoa);
+                }
                 t.khong.insert(k);
             }
             None if ve.tam_loi => {
                 t.tam_loi.insert(k);
+                ban = true;
             }
             None => {}
         }
@@ -281,6 +363,9 @@ fn nhan(ve: Ve) {
         }
         true
     });
+    if ban {
+        hen_thu_lai();
+    }
     if can_ve {
         goi_ve(false);
     }
@@ -379,9 +464,9 @@ pub fn hinh_nho(thu_muc: &Path, muc: &MucTep) -> Option<Image> {
 }
 
 /// Loads 96 images for the visible panes in grid view, when the folder or list
-/// changes. Called after every sync; returns immediately if nothing changed.
+/// changes or is refreshed. Called after every sync; returns immediately if nothing changed.
 /// Nạp hình 96 cho các ngăn đang hiện ở kiểu lưới, khi thư mục hoặc danh sách
-/// đổi. Gọi sau mỗi lần đồng bộ; không đổi gì thì về ngay.
+/// đổi hoặc được làm mới. Gọi sau mỗi lần đồng bộ; không đổi gì thì về ngay.
 pub fn nap_luoi(trang_thai: &TrangThai) {
     if !luoi() {
         return;
@@ -393,7 +478,11 @@ pub fn nap_luoi(trang_thai: &TrangThai) {
         if ngan.dang_tai() {
             return;
         }
-        khoa_nap.push_str(&format!("{}|{}|", ngan.duong_dan().display(), ngan.so_hien()));
+        // The rebuild count, not the item count: a refresh, or a temporary file renamed to its final
+        // name, changes the list without changing how many items it has.
+        // Số lần dựng danh sách, không phải số mục: làm mới, hay tệp tạm được đổi sang tên thật, làm
+        // danh sách đổi mà số mục vẫn vậy.
+        khoa_nap.push_str(&format!("{}|{}|", ngan.ma(), ngan.lan_dung()));
     }
     let kho = TT.with(|t| {
         let t = t.borrow();
@@ -436,8 +525,18 @@ pub fn nap_luoi(trang_thai: &TrangThai) {
     TT.with(|t| {
         let mut t = t.borrow_mut();
         t.khoa_nap = khoa_nap;
+        for (k, (_, ngay, kich)) in cac_khoa.iter().zip(&ds) {
+            ghi_dau(&mut t, k, (*ngay, *kich));
+        }
         let can: HashSet<&String> = cac_khoa.iter().collect();
         t.nho.retain(|k, _| can.contains(k));
+        t.cu.retain(|k| can.contains(k));
+        if t.dau.len() > TOI_DA_DAU.max(2 * can.len()) {
+            let TrangThaiHinh { dau, lon, khong, .. } = &mut *t;
+            dau.retain(|k, _| can.contains(k) || lon.contains_key(k));
+            khong.retain(|(k, _)| can.contains(k));
+        }
+        t.lan_thu = 0;
         t.dang_xin.retain(|(_, c)| *c != co);
         t.tam_loi.clear();
     });
@@ -446,7 +545,8 @@ pub fn nap_luoi(trang_thai: &TrangThai) {
     // Lấy ngay từ kho các hình đã có (đồng bộ, khoảng 15 ms cho 200 tệp).
     let can_lay: Vec<usize> = TT.with(|t| {
         let t = t.borrow();
-        (0..ds.len()).filter(|&i| !t.nho.contains_key(&cac_khoa[i]) && !t.khong.contains(&(cac_khoa[i].clone(), co))).collect()
+        let thieu = |k: &String| (!t.nho.contains_key(k) || t.cu.contains(k)) && !t.khong.contains(&(k.clone(), co));
+        (0..ds.len()).filter(|&i| thieu(&cac_khoa[i])).collect()
     });
     let hoi: Vec<(PathBuf, i64, u64)> = can_lay.iter().map(|&i| ds[i].clone()).collect();
     let ket_qua = kho.lay_ngay_nhieu(&hoi, co);
@@ -459,9 +559,13 @@ pub fn nap_luoi(trang_thai: &TrangThai) {
             match kq {
                 Some(KetQuaHinh::Co(h)) => {
                     t.nho.insert(cac_khoa[i].clone(), anh(&h));
+                    t.cu.remove(&cac_khoa[i]);
                     tu_kho += 1;
                 }
                 Some(KetQuaHinh::KhongCoHinh) => {
+                    if t.cu.remove(&cac_khoa[i]) {
+                        t.nho.remove(&cac_khoa[i]);
+                    }
                     t.khong.insert((cac_khoa[i].clone(), co));
                     tu_kho += 1;
                 }
@@ -629,6 +733,11 @@ fn hinh_256(thu_muc: &Path, muc: &MucTep) -> (Image, bool, String) {
     let k = khoa(&duong);
     TT.with(|t| {
         let mut t = t.borrow_mut();
+        ghi_dau(&mut t, &k, (ngay_sua, kich_thuoc));
+        if t.tep_lon != k {
+            t.tep_lon = k.clone();
+            t.lan_thu = 0;
+        }
         if let Some(anh) = t.lon.get(&k) {
             return (anh.clone(), true, String::new());
         }

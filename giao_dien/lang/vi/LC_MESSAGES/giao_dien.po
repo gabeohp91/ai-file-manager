@@ -863,8 +863,11 @@ msgstr "Cây thư mục"
 msgid "Pinned"
 msgstr "Đã ghim"
 
-msgid "Personal folders"
-msgstr "Thư mục cá nhân"
+msgid "Personal"
+msgstr "Cá nhân"
+
+msgid "Cloud"
+msgstr "Đám mây"
 
 msgid "General"
 msgstr "Chung"

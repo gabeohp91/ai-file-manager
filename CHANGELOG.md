@@ -2,6 +2,20 @@
 
 **Tiếng Việt** · [English](#english)
 
+## 1.3.0 (2026-12-16)
+
+**Mới**
+
+- Nhận cả thư mục mà ứng dụng khác mở thẳng bằng File Explorer (các nút kiểu "Hiện trong thư mục", "Open with File Explorer"): thư mục mở trong ứng dụng, chọn đúng tệp đó, cửa sổ File Explorer kia tự đóng. Có tác dụng khi ứng dụng đang chạy và "Mở thư mục bằng Quản lý tệp" đang bật; File Explorer do bạn tự mở (Win+E, thanh tác vụ, hoặc từ một cửa sổ File Explorer) thì để yên. Tắt được ở Cài đặt › Chung › *Nhận cả thư mục ứng dụng khác mở bằng File Explorer*.
+- Thư mục do ứng dụng khác mở thì tới tab đang mở sẵn thư mục đó, kể cả tab ở cửa sổ khác của ứng dụng; chưa có mới mở tab mới. Nhiều tab cùng một thư mục chỉ có khi bạn tự mở trong ứng dụng.
+- Ngăn trái: Màn hình nền lên ngay dưới Trang chủ; "Thư mục cá nhân" gọn lại thành *Cá nhân*; OneDrive cùng các ổ, thư mục đã ghim của Google Drive và dịch vụ đám mây khác nằm trong cụm mới *Đám mây* ở dưới. Các cụm bấm vào tiêu đề để mở, thu gọn như khối Hiệu năng, và nhớ cho lần sau. Cụm *Đã ghim* chỉ hiện khi có thư mục ghim khác.
+
+**Sửa lỗi**
+
+- Hình thu nhỏ hiện ngay sau F5, không cần chuyển tab rồi quay lại: trước đây tệp vừa tải xong được đổi tên thành ảnh, hoặc ảnh đang ghi dở lúc mở thư mục, chỉ hiện biểu tượng loại tệp. Ảnh đang bị ứng dụng khác giữ được tự thử lại, ảnh đổi nội dung thì có hình mới.
+- Thư mục Tải về, Tài liệu… đã dời sang ổ khác hiện đúng biểu tượng của nó ở ngăn trái thay vì biểu tượng thư mục thường.
+- Trở lại một tab có mục đang chọn, hoặc mở tới một tệp, thì danh sách cuộn tới đúng mục đó.
+
 ## 1.2.2 (2026-12-11)
 
 **Sửa lỗi**
@@ -97,6 +111,20 @@
 <a id="english"></a>
 
 # Changelog
+
+## 1.3.0 (2026-12-16)
+
+**New**
+
+- Folders that other apps open straight in File Explorer (buttons like "Show in folder", "Open with File Explorer") are taken over too: the folder opens in the app with that file selected, and the File Explorer window closes by itself. Works while the app is running and "Open folders with AI File Manager" is on; File Explorer windows you open yourself (Win+E, the taskbar, or from a File Explorer window) are left alone. Can be turned off in Settings › General.
+- A folder opened by another app goes to the tab that already shows it, even in another window of the app; only otherwise does a new tab open. The same folder in several tabs is only ever your own doing inside the app.
+- Left pane: Desktop sits right under Home; "Personal folders" is now *Personal*; OneDrive and the pinned drives and folders of Google Drive and other cloud services are in a new *Cloud* cluster below it. Click a cluster's heading to open or fold it, like Performance; the choice is remembered. *Pinned* shows only when other folders are pinned.
+
+**Fixed**
+
+- Thumbnails appear right after F5, without switching tabs and back: a download just renamed to a picture, or a picture still being written when the folder was opened, used to keep its file type icon. A picture another app is holding is tried again by itself, and a picture whose content changed gets a new thumbnail.
+- Downloads, Documents… moved to another drive show their own icon in the left pane instead of the plain folder icon.
+- Coming back to a tab with a selected item, or opening straight to a file, scrolls the list to that item.
 
 ## 1.2.2 (2026-12-11)
 

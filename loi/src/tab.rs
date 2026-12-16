@@ -8,7 +8,7 @@ use crate::liet_ke::{KetQuaLietKe, LoTim, YeuCauLietKe};
 use crate::ngan::Ngan;
 use crate::ngon_ngu::tr;
 use crate::vi_tri_ao::ViTriAo;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
 pub struct Tab {
@@ -120,6 +120,36 @@ impl TrangThai {
         if vi_tri < self.tab.len() {
             self.hien = vi_tri;
         }
+    }
+
+    /// The tab and pane already showing `thu_muc`: the current tab first (active pane first), then
+    /// the others in order. A pane showing search results doesn't count, nor does a hidden second pane.
+    /// Tab và ngăn đang mở sẵn `thu_muc`: tab đang xem trước (ngăn hoạt động trước), rồi tới các tab
+    /// khác theo thứ tự. Ngăn đang hiện kết quả tìm thì không tính, ngăn thứ hai đang ẩn cũng vậy.
+    pub fn tim_tab_dang_mo(&self, thu_muc: &Path) -> Option<(usize, usize)> {
+        let can = khoa_thu_muc(thu_muc);
+        let o_tab = |i: usize| {
+            let tab = &self.tab[i];
+            [tab.hoat_dong, 1 - tab.hoat_dong]
+                .into_iter()
+                .find(|&so| (so == 0 || tab.chia_doi) && !tab.ngan[so].dang_o_tim() && khoa_thu_muc(tab.ngan[so].duong_dan()) == can)
+                .map(|so| (i, so))
+        };
+        o_tab(self.hien).or_else(|| (0..self.tab.len()).filter(|i| *i != self.hien).find_map(o_tab))
+    }
+
+    /// Switch to a pane found by [`Self::tim_tab_dang_mo`], optionally selecting the entry `chon`.
+    /// Returns the silent refresh to run (the folder of a background tab is not watched).
+    /// Chuyển tới ngăn mà [`Self::tim_tab_dang_mo`] tìm thấy, kèm chọn mục `chon` nếu có. Trả về lần
+    /// làm mới ngầm cần chạy (thư mục của tab nền không được theo dõi).
+    pub fn toi_tab_dang_mo(&mut self, (vi_tri, so): (usize, usize), chon: Option<String>) -> Option<YeuCauLietKe> {
+        self.chon_tab(vi_tri);
+        self.kich_hoat_ngan(so);
+        let ngan = self.ngan_hd_mut();
+        if let Some(ten) = chon {
+            ngan.chon_khi_tai_xong(ten);
+        }
+        ngan.lam_moi_ngam()
     }
 
     /// Add a new tab at the end but stay on the current tab (middle-click on a directory).
@@ -490,6 +520,19 @@ fn dem_muc(ngan: &Ngan) -> String {
     }
 }
 
+/// Comparison key of a folder path: the ways other programs write the same folder (letter case,
+/// `/`, a trailing `\`, the `\\?\` prefix) give one key.
+/// Khoá so sánh của đường dẫn thư mục: các cách chương trình khác viết cùng một thư mục (hoa
+/// thường, `/`, `\` ở cuối, tiền tố `\\?\`) cho ra một khoá.
+pub fn khoa_thu_muc(d: &Path) -> String {
+    let s = d.to_string_lossy().replace('/', r"\").to_lowercase();
+    let s = match s.strip_prefix(r"\\?\unc\") {
+        Some(mang) => format!(r"\\{mang}"),
+        None => s.strip_prefix(r"\\?\").unwrap_or(&s).to_string(),
+    };
+    s.trim_end_matches('\\').to_string()
+}
+
 #[cfg(test)]
 mod kiem_thu {
     use super::*;
@@ -518,6 +561,50 @@ mod kiem_thu {
         // Vị trí quá cuối: thêm vào cuối.
         assert_eq!(tt.chen_tab(99, &TabPhien { trai: p(r"X:\e"), phai: None, hoat_dong: 0 }).len(), 1);
         assert_eq!(tt.vi_tri_tab(), 3);
+    }
+
+    #[test]
+    fn tim_tab_dang_mo_san() {
+        let (mut tt, _) = TrangThai::moi(p(r"X:\a"));
+        let yc = tt.them_tab(p(r"X:\Dự án\"));
+        assert!(tra(&mut tt, &yc, &["1.txt", "2.txt"]));
+        tt.them_tab(p(r"X:\c"));
+        tt.chen_tab(3, &TabPhien { trai: p(r"X:\d"), phai: Some(p(r"X:\e")), hoat_dong: 0 });
+        // Case, slashes, trailing separator, verbatim prefix: the same folder.
+        // Hoa thường, kiểu gạch, gạch cuối, tiền tố nguyên văn: cùng một thư mục.
+        for d in [r"x:\dự án", "X:/DỰ ÁN/", r"\\?\X:\Dự án"] {
+            assert_eq!(tt.tim_tab_dang_mo(&p(d)), Some((1, 0)), "{d}");
+        }
+        assert_eq!(tt.tim_tab_dang_mo(&p(r"X:\Dự án\con")), None);
+        assert_eq!(tt.tim_tab_dang_mo(&p(r"X:\e")), Some((3, 1)));
+        // Two tabs at the same folder (opened by hand): the current one wins.
+        // Hai tab cùng thư mục (tự tay mở): tab đang xem được chọn.
+        tt.them_tab(p(r"X:\a"));
+        assert_eq!(tt.tim_tab_dang_mo(&p(r"X:\a")), Some((4, 0)));
+        // Going there switches tab, refreshes silently and selects the entry.
+        // Chuyển tới thì đổi tab, làm mới ngầm và chọn đúng mục.
+        let yc = tt.toi_tab_dang_mo((1, 0), Some("2.txt".into())).unwrap();
+        assert_eq!((tt.vi_tri_tab(), tt.so_tab()), (1, 5));
+        assert!(!tt.ngan_hd().dang_tai());
+        assert!(tra(&mut tt, &yc, &["1.txt", "2.txt"]));
+        assert_eq!(tt.ngan_hd().muc_chon().map(|m| m.ten.clone()).as_deref(), Some("2.txt"));
+        tt.toi_tab_dang_mo((3, 1), None);
+        assert_eq!((tt.vi_tri_tab(), tt.tab_hien().hoat_dong), (3, 1));
+        // Search results are not the folder itself. / Kết quả tìm không phải chính thư mục đó.
+        tt.chon_tab(1);
+        assert!(tt.ngan_hd_mut().dat_tim("abc").is_some());
+        assert_eq!(tt.tim_tab_dang_mo(&p(r"X:\Dự án")), None);
+    }
+
+    #[test]
+    fn lan_dung_tang_khi_lam_moi_cung_so_muc() {
+        let (mut tt, yc) = TrangThai::moi(p(r"X:\a"));
+        assert!(tra(&mut tt, &yc, &["1.jpg", "2.tmp"]));
+        let truoc = (tt.ngan_hd().lan_dung(), tt.ngan_hd().so_hien());
+        let yc = tt.ngan_hd_mut().tai_lai();
+        assert!(tra(&mut tt, &yc, &["1.jpg", "2.jpg"]));
+        assert_eq!(tt.ngan_hd().so_hien(), truoc.1);
+        assert_ne!(tt.ngan_hd().lan_dung(), truoc.0);
     }
 
     #[test]

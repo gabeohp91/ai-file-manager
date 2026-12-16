@@ -145,6 +145,11 @@ pub struct Ngan {
     /// Windows property values needed for sorting / grouping are still being read.
     /// Còn đang đọc giá trị thuộc tính Windows cần cho sắp xếp / nhóm.
     dang_nap: bool,
+    /// Goes up every time the displayed list is rebuilt (listing arrived, refresh, filter, sort):
+    /// tells "same folder, same count" apart from "nothing changed".
+    /// Tăng mỗi lần danh sách đang hiện được dựng lại (kết quả liệt kê về, làm mới, lọc, sắp xếp):
+    /// phân biệt "cùng thư mục, cùng số mục" với "không có gì đổi".
+    lan_dung: u64,
 }
 
 impl Ngan {
@@ -175,6 +180,7 @@ impl Ngan {
             cac_nhom: Vec::new(),
             sap_xep_yc: SapXep::default(),
             dang_nap: false,
+            lan_dung: 0,
         }
     }
 
@@ -291,6 +297,11 @@ impl Ngan {
     }
     pub fn da_yeu_cau(&self) -> bool {
         self.da_yeu_cau
+    }
+    /// How many times the displayed list was rebuilt (see the field).
+    /// Số lần danh sách đang hiện được dựng lại (xem trường cùng tên).
+    pub fn lan_dung(&self) -> u64 {
+        self.lan_dung
     }
     /// Listing plus sorting time of the latest run, in milliseconds.
     /// Thời gian liệt kê cộng sắp xếp của lần gần nhất, mili giây.
@@ -797,6 +808,7 @@ impl Ngan {
     /// khỏi vùng chọn các mục không còn hiện (để lệnh tệp không bao giờ đụng
     /// mục người dùng không thấy). Neo theo hàng trỏ.
     fn dung_lai_hien(&mut self, ten_tro: Option<String>) {
+        self.lan_dung += 1;
         let mut tv = crate::truy_van::TruyVan::phan_tich(self.loc.trim());
         // Names or contents: the entries of a search were already matched by the source (by name, or
         // by reading the file), so a file is not dropped here for its name; folders still match by name.

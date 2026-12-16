@@ -294,6 +294,22 @@ export component NganDanhSach inherits Rectangle {
     changed hang_chon => {
         if (GD.quet_ngan != root.so) {
             self.dam_bao_thay();
+            root.cho_cuon = true;
+        }
+    }
+    // The rows of another folder were just set: the list has no height for them until it is laid out
+    // once, and a position past the old height is dropped. Asked again right after that.
+    // Vừa nạp các hàng của thư mục khác: danh sách chưa có chiều cao cho chúng tới khi được xếp một
+    // lần, và vị trí vượt quá chiều cao cũ bị bỏ. Hỏi lại ngay sau đó.
+    property <bool> cho_cuon;
+    Timer {
+        interval: 40ms;
+        running: root.cho_cuon;
+        triggered => {
+            root.cho_cuon = false;
+            if (GD.quet_ngan != root.so) {
+                root.dam_bao_thay();
+            }
         }
     }
     changed chon_dong => {
@@ -385,6 +401,11 @@ export component NganDanhSach inherits Rectangle {
         khung_luoi.content-y = 0;
         khung_nhom.content-y = 0;
         khung_ds.content-x = 0;
+        // Arriving with an item already selected (a tab come back to, a file another program asked to
+        // show): that item, not the top of the list.
+        // Tới nơi mà đã có mục đang chọn (trở lại một tab, tệp mà chương trình khác nhờ hiện): mục đó,
+        // không phải đầu danh sách.
+        root.cho_cuon = true;
     }
     // Shift+F10 / Menu key (GD.menu_phim increments): the active pane opens the context
     // menu at the current row (if in view), or at the top corner of the list if there is none.

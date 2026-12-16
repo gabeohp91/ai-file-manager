@@ -482,6 +482,13 @@ fn thuc_hien(ui: &CuaSo, bo: &BoDieuKhien, buoc: &str) -> Option<Duration> {
         // thống (ở chế độ tự chạy chỉ in ra); "hieu-nang-gia" đặt các hàng Hiệu năng bịa cố định.
         "cong-cu" => gd.invoke_chay_cong_cu(so),
         "hieu-nang-gia" => crate::hieu_nang::dat_gia(),
+        // "cum-ngan:3" clicks the heading of a cluster of shortcuts (1 Pinned, 3 Personal, 6 Cloud).
+        // "cum-ngan:3" bấm tiêu đề của một cụm lối tắt (1 Đã ghim, 3 Cá nhân, 6 Đám mây).
+        "cum-ngan" => match so {
+            1 => gd.set_mo_ghim_ngan(!gd.get_mo_ghim_ngan()),
+            3 => gd.set_mo_ca_nhan_ngan(!gd.get_mo_ca_nhan_ngan()),
+            _ => gd.set_mo_dam_may_ngan(!gd.get_mo_dam_may_ngan()),
+        },
         // "cli-gui:0,text": sends a line to the running background command of a CLI card.
         // "cli-gui:0,chữ": gửi một dòng cho lệnh đang chạy ngầm của một thẻ CLI.
         "cli-gui" => {

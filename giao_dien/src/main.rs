@@ -19,6 +19,7 @@
 
 mod agent_gd;
 mod bang_tam;
+mod bat_explorer;
 mod bieu_tuong_tep;
 mod cai_cli;
 mod cai_dat;
@@ -32,6 +33,7 @@ mod dai_dien;
 mod chup;
 mod che_do;
 mod cua_so_khung;
+mod dam_may;
 mod dia_chi;
 mod dieu_huong;
 mod dieu_khien;
@@ -147,10 +149,19 @@ fn mot_cua_so(tham_so: &ThamSo, cai_dat: &cai_dat::CaiDat, ten: &mot_cua_so::Ten
     }
     // An instance is already running.
     // Đã có bản đang chạy.
-    if tham_so.cua_so_moi || (cai_dat.cua_so_moi && !tham_so.chi_gui) {
+    if tham_so.cua_so_moi {
         return Some(false);
     }
     let duong = tham_so.thu_muc.as_ref().map(|d| tuyet_doi(d));
+    if cai_dat.cua_so_moi && !tham_so.chi_gui {
+        // New windows for new folders only: a folder already open in some window is shown there.
+        // Cửa sổ mới chỉ cho thư mục chưa mở: thư mục đang mở ở cửa sổ nào thì tới cửa sổ đó.
+        let da_mo = duong.as_ref().is_some_and(|d| {
+            let (thu_muc, chon) = mot_cua_so::tach_tep(d);
+            keo_tab::nho_cua_so_khac(&thu_muc, chon.as_deref(), true)
+        });
+        return if da_mo { None } else { Some(false) };
+    }
     match mot_cua_so::gui(ten, duong.as_deref(), true) {
         Ok(()) => None,
         Err(loi) if tham_so.chi_gui => {
@@ -179,16 +190,16 @@ fn chay(tham_so: ThamSo) -> Result<(), String> {
     // Ngôn ngữ cho chữ phía Rust từ đây (chữ Slint đổi theo khi đã có cửa sổ).
     loi::ngon_ngu::dat(cai_dat.ngon_ngu.giai());
     let ten_phien = mot_cua_so::TenPhien::tu(tham_so.ten_phien.as_deref());
-    let Some(ban_chinh) = mot_cua_so(&tham_so, &cai_dat, &ten_phien) else {
-        // Forwarded to the running instance.
-        // Đã gửi sang bản đang chạy.
-        return Ok(());
-    };
     mot_cua_so::dat_cau_hinh(mot_cua_so::CauHinh {
         tu_dong,
         ten_phien: tham_so.ten_phien.clone(),
         du_lieu: tham_so.du_lieu.as_ref().map(|d| std::path::absolute(d).unwrap_or_else(|_| d.clone())),
     });
+    let Some(ban_chinh) = mot_cua_so(&tham_so, &cai_dat, &ten_phien) else {
+        // Forwarded to the running instance.
+        // Đã gửi sang bản đang chạy.
+        return Ok(());
+    };
 
     // The background thread fetching Windows file icons starts first, in parallel with building the window.
     // Luồng nền lấy biểu tượng tệp của Windows chạy trước, song song với việc dựng cửa sổ.

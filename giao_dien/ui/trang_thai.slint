@@ -197,11 +197,15 @@ export struct LoiTatGD {
     // Biểu tượng riêng của Windows cho mục (đúng hình File Explorer vẽ); trống tới khi có, trong
     // lúc đó vẽ ký tự của `bieu_tuong`.
     hinh: image,
-    // 0 Home, 1 pinned folder (Quick access), 2 drive (indented under This PC),
-    // 3 common folder, 4 This PC.
-    // 0 Trang chủ, 1 thư mục ghim (Truy cập nhanh), 2 ổ đĩa (thụt dưới Máy này),
-    // 3 thư mục quen, 4 Máy này.
+    // 0 Home and Desktop, 1 pinned folder (Quick access), 2 drive (indented under This PC),
+    // 3 personal folder, 4 This PC, 5 Libraries and Network, 6 cloud (OneDrive, pinned cloud folders).
+    // 0 Trang chủ và Màn hình nền, 1 thư mục ghim (Truy cập nhanh), 2 ổ đĩa (thụt dưới Máy này),
+    // 3 thư mục cá nhân, 4 Máy này, 5 Thư viện và Mạng, 6 đám mây (OneDrive, thư mục đám mây đã ghim).
     nhom: int,
+    // First and last row of its cluster (groups 1, 3, 6: reordered by dragging); -1 elsewhere.
+    // Hàng đầu và hàng cuối của cụm chứa nó (nhóm 1, 3, 6: kéo để đổi thứ tự); nơi khác là -1.
+    cum_dau: int,
+    cum_cuoi: int,
     // Used fraction of the drive (0..1); negative means not read (removable, network drives).
     // Phần đã dùng của ổ (0..1); âm là không đọc (ổ rời, ổ mạng).
     da_dung: float,
@@ -480,6 +484,11 @@ export global GD {
     in property <[HieuNangGD]> hieu_nang;
     in-out property <bool> mo_cong_cu_ngan: true;
     in-out property <bool> mo_hieu_nang_ngan: true;
+    // The clusters of shortcuts ("Pinned", "Personal", "Cloud"), open or closed the same way.
+    // Các cụm lối tắt ("Đã ghim", "Cá nhân", "Đám mây"), cũng mở hay đóng như vậy.
+    in-out property <bool> mo_ghim_ngan: true;
+    in-out property <bool> mo_ca_nhan_ngan: true;
+    in-out property <bool> mo_dam_may_ngan: true;
     callback chay_cong_cu(int);
     callback nhip_hieu_nang();
     callback mo_quan_ly_tac_vu();
@@ -1033,15 +1042,8 @@ export global GD {
     // Right-click on a navigation pane shortcut (path), on a tab (position).
     // Chuột phải trên lối tắt của ngăn điều hướng (đường dẫn), trên tab (vị trí).
     callback menu_loi_tat(string);
-    // Quick access group in `loi_tat`: first and last row (-1: none); dragging a row inside it calls
-    // xep_loi_tat(row, new row).
-    // Cụm Truy cập nhanh trong `loi_tat`: hàng đầu và hàng cuối (-1: không có); kéo một hàng trong đó
-    // thì gọi xep_loi_tat(hàng, hàng mới).
-    in property <int> loi_tat_dau: -1;
-    in property <int> loi_tat_cuoi: -1;
-    // Last row of the pinned folders (-1: none pinned); the personal folders follow it.
-    // Hàng cuối của thư mục ghim (-1: chưa ghim gì); thư mục cá nhân đứng ngay sau.
-    in property <int> loi_tat_ghim_cuoi: -1;
+    // Dragging a row of `loi_tat` inside its cluster calls xep_loi_tat(row, new row).
+    // Kéo một hàng của `loi_tat` trong cụm của nó thì gọi xep_loi_tat(hàng, hàng mới).
     callback xep_loi_tat(int, int);
     // Largest preview image box, in physical pixels (width, height, height for documents).
     // Ô hình xem trước lớn nhất, theo điểm thật (rộng, cao, cao cho tài liệu).

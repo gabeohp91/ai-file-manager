@@ -297,32 +297,45 @@ fn ngan_gd(ngan: &Ngan, so_cot: usize) -> NganGD {
 
 const NHOM_GHIM: i32 = he_thong::NhomLoiTat::Ghim as i32;
 const NHOM_QUEN: i32 = he_thong::NhomLoiTat::QuenThuoc as i32;
+const NHOM_DAM_MAY: i32 = he_thong::NhomLoiTat::DamMay as i32;
 
-/// Navigation pane items, in the order Quick access shows them: Home and OneDrive, This PC and the
-/// other places (Libraries, Network), then the pinned folders, then the personal folders (each
-/// cluster in the order the user set), then the drives (the roots of the Folder tree). `doc_nhan`
-/// is off in self-capture mode (drive labels are not read).
-/// Mục của ngăn điều hướng, theo thứ tự Truy cập nhanh hiện: Trang chủ và OneDrive, Máy này cùng
-/// các nơi khác (Thư viện, Mạng), rồi thư mục ghim, rồi thư mục cá nhân (mỗi cụm theo thứ tự người
-/// dùng đã xếp), rồi các ổ đĩa (gốc của Cây thư mục). `doc_nhan` tắt ở chế độ tự chụp (không đọc
-/// nhãn ổ).
+/// The clusters whose rows the user reorders: pinned, personal, cloud (one after the other).
+/// Các cụm mà người dùng đổi được thứ tự hàng: đã ghim, cá nhân, đám mây (đứng nối nhau).
+fn la_cum(l: &LoiTatGD) -> bool {
+    matches!(l.nhom, NHOM_GHIM | NHOM_QUEN | NHOM_DAM_MAY)
+}
+
+/// Navigation pane items, in the order Quick access shows them: Home and the Desktop, This PC and
+/// the other places (Libraries, Network), then the pinned folders, the personal folders, the cloud
+/// places (each cluster in the order the user set), then the drives (the roots of the Folder tree).
+/// A pinned folder that lives in a cloud service goes with the cloud places. `doc_nhan` is off in
+/// self-capture mode (drive labels are not read).
+/// Mục của ngăn điều hướng, theo thứ tự Truy cập nhanh hiện: Trang chủ và Màn hình nền, Máy này
+/// cùng các nơi khác (Thư viện, Mạng), rồi thư mục ghim, thư mục cá nhân, các nơi đám mây (mỗi cụm
+/// theo thứ tự người dùng đã xếp), rồi các ổ đĩa (gốc của Cây thư mục). Thư mục ghim nằm ở một dịch
+/// vụ đám mây thì đứng cùng cụm đám mây. `doc_nhan` tắt ở chế độ tự chụp (không đọc nhãn ổ).
 fn dung_loi_tat(ghim: &[LoiTat], doc_nhan: bool) -> Vec<LoiTatGD> {
-    let (dau, sau): (Vec<LoiTat>, Vec<LoiTat>) = he_thong::loi_tat().into_iter().partition(|l| l.nhom == he_thong::NhomLoiTat::Dau);
-    let (quen, may_nay): (Vec<LoiTat>, Vec<LoiTat>) = sau.into_iter().partition(|l| l.nhom == he_thong::NhomLoiTat::QuenThuoc);
-    // Pinned and personal folders in the order the user set, each cluster kept together.
-    // Thư mục ghim và thư mục cá nhân theo thứ tự người dùng đã xếp, mỗi cụm đứng liền nhau.
-    let ghim = trang_ao::ghim_dieu_huong(ghim, &quen);
-    let (mut nhanh, quen): (Vec<LoiTat>, Vec<LoiTat>) =
-        he_thong::xep_loi_tat(ghim.into_iter().chain(quen).collect(), &crate::cai_dat::thu_tu_loi_tat()).into_iter().partition(|l| l.nhom == he_thong::NhomLoiTat::Ghim);
-    nhanh.extend(quen);
+    use he_thong::NhomLoiTat;
+    // Pinned folders that already have their own place (personal folders, OneDrive) appear once.
+    // Thư mục ghim đã có chỗ riêng (thư mục cá nhân, OneDrive) chỉ hiện một lần.
+    let co_dinh = he_thong::loi_tat();
+    let dam_may = crate::dam_may::DamMay::doc();
+    let (ghim_may, ghim): (Vec<LoiTat>, Vec<LoiTat>) = trang_ao::ghim_dieu_huong(ghim, &co_dinh).into_iter().partition(|l| dam_may.co(&l.duong_dan));
+    let nhom = |n: NhomLoiTat| co_dinh.iter().filter(move |l| l.nhom == n).cloned();
+    // Each cluster in the order the user set.
+    // Mỗi cụm theo thứ tự người dùng đã xếp.
+    let thu_tu = crate::cai_dat::thu_tu_loi_tat();
+    let mut nhanh = he_thong::xep_loi_tat(ghim, &thu_tu);
+    nhanh.extend(he_thong::xep_loi_tat(nhom(NhomLoiTat::QuenThuoc).collect(), &thu_tu));
+    nhanh.extend(he_thong::xep_loi_tat(nhom(NhomLoiTat::DamMay).chain(ghim_may.into_iter().map(|l| LoiTat { nhom: NhomLoiTat::DamMay, ..l })).collect(), &thu_tu));
     // Folder Options ▸ Navigation pane ▸ Show This PC / Show Network. The drives are always read:
     // they are the Folder tree.
     // Folder Options ▸ Ngăn điều hướng ▸ Hiện Máy này / Hiện Mạng. Ổ đĩa luôn được đọc: chúng là
     // Cây thư mục.
     use crate::tuy_chon::{bat, TuyChon};
     let (hien_may_nay, hien_mang) = (bat(TuyChon::HienMayNay), bat(TuyChon::HienMang));
-    dau.into_iter()
-        .chain(may_nay.into_iter().filter(|_| hien_may_nay))
+    let mut ds: Vec<LoiTatGD> = nhom(NhomLoiTat::Dau)
+        .chain(nhom(NhomLoiTat::MayNay).filter(|_| hien_may_nay))
         .chain(he_thong::loi_tat_cuoi(crate::cai_dat::hien_thu_vien()).into_iter().filter(|l| hien_mang || l.bieu_tuong != he_thong::BieuTuongLoiTat::Mang))
         .chain(nhanh)
         .chain(he_thong::o_dia(doc_nhan))
@@ -339,9 +352,24 @@ fn dung_loi_tat(ghim: &[LoiTat], doc_nhan: bool) -> Vec<LoiTatGD> {
                 nhom: l.nhom as i32,
                 da_dung,
                 mo_ta: mo_ta.into(),
+                cum_dau: -1,
+                cum_cuoi: -1,
             }
         })
-        .collect()
+        .collect();
+    ghi_cum(&mut ds);
+    ds
+}
+
+/// Writes into each row of a cluster the first and last row of that cluster (dragging stays inside).
+/// Ghi vào mỗi hàng của một cụm hàng đầu và hàng cuối của cụm đó (kéo chỉ ở trong đó).
+fn ghi_cum(ds: &mut [LoiTatGD]) {
+    for n in [NHOM_GHIM, NHOM_QUEN, NHOM_DAM_MAY] {
+        let (Some(dau), Some(cuoi)) = (ds.iter().position(|l| l.nhom == n), ds.iter().rposition(|l| l.nhom == n)) else { continue };
+        for l in ds[dau..=cuoi].iter_mut() {
+            (l.cum_dau, l.cum_cuoi) = (dau as i32, cuoi as i32);
+        }
+    }
 }
 
 /// Controller of the UI thread (for modules receiving results from background threads).
@@ -592,27 +620,17 @@ impl BoDieuKhien {
             return;
         }
         crate::cay_thu_muc::dat_goc(&ds);
-        if let Some(ui) = self.ui() {
-            let nhanh = |l: &LoiTatGD| l.nhom == NHOM_GHIM || l.nhom == NHOM_QUEN;
-            let hang = |i: Option<usize>| i.map_or(-1, |i| i as i32);
-            let gd = ui.global::<GD>();
-            gd.set_loi_tat_dau(hang(ds.iter().position(nhanh)));
-            gd.set_loi_tat_cuoi(hang(ds.iter().rposition(nhanh)));
-            gd.set_loi_tat_ghim_cuoi(hang(ds.iter().rposition(|l| l.nhom == NHOM_GHIM)));
-        }
         self.loi_tat_gd.set_vec(ds);
     }
 
-    /// Place of `duong` in the Quick access group (pinned and known folders) and the size of the
-    /// group; `None` when it is not one of them.
-    /// Vị trí của `duong` trong cụm Truy cập nhanh (thư mục ghim và thư mục quen) và số mục của
-    /// cụm; `None` khi nó không thuộc cụm.
+    /// Place of `duong` in its cluster (pinned, personal or cloud) and the size of the cluster;
+    /// `None` when it is in none of them.
+    /// Vị trí của `duong` trong cụm của nó (đã ghim, cá nhân hoặc đám mây) và số mục của cụm;
+    /// `None` khi nó không thuộc cụm nào.
     pub fn vi_tri_nhanh(&self, duong: &Path) -> Option<(usize, usize)> {
         let khoa = he_thong::khoa_loi_tat(duong);
         let cua = |l: &LoiTatGD| he_thong::khoa_loi_tat(Path::new(l.duong_dan.as_str()));
-        let nhom = self.loi_tat_gd.iter().find(|l| (l.nhom == NHOM_GHIM || l.nhom == NHOM_QUEN) && cua(l) == khoa)?.nhom;
-        // Its place among the rows of its own cluster (pinned folders, or personal folders).
-        // Chỗ của nó giữa các hàng cùng cụm (thư mục ghim, hoặc thư mục cá nhân).
+        let nhom = self.loi_tat_gd.iter().find(|l| la_cum(l) && cua(l) == khoa)?.nhom;
         let cum: Vec<String> = self.loi_tat_gd.iter().filter(|l| l.nhom == nhom).map(|l| cua(&l)).collect();
         cum.iter().position(|k| *k == khoa).map(|i| (i, cum.len()))
     }
@@ -622,7 +640,7 @@ impl BoDieuKhien {
     pub fn doi_cho_nhanh(&self, duong: &Path, lech: i32) {
         let khoa = he_thong::khoa_loi_tat(duong);
         let ds: Vec<LoiTatGD> = self.loi_tat_gd.iter().collect();
-        let Some(tu) = ds.iter().position(|l| (l.nhom == NHOM_GHIM || l.nhom == NHOM_QUEN) && he_thong::khoa_loi_tat(Path::new(l.duong_dan.as_str())) == khoa) else { return };
+        let Some(tu) = ds.iter().position(|l| la_cum(l) && he_thong::khoa_loi_tat(Path::new(l.duong_dan.as_str())) == khoa) else { return };
         // The nearest row of the same cluster in that direction (the Tree shows each cluster on its own).
         // Hàng gần nhất cùng cụm theo hướng đó (Cây vẽ mỗi cụm riêng).
         let nhom = ds[tu].nhom;
@@ -636,9 +654,9 @@ impl BoDieuKhien {
     /// Dời hàng `tu` của cụm Truy cập nhanh tới hàng `den` và nhớ thứ tự.
     pub fn xep_loi_tat(&self, tu: i32, den: i32) {
         let ds: Vec<LoiTatGD> = self.loi_tat_gd.iter().collect();
-        let Some(dau) = ds.iter().position(|l| l.nhom == NHOM_GHIM || l.nhom == NHOM_QUEN) else { return };
+        let Some(dau) = ds.iter().position(la_cum) else { return };
         let mut khoa: Vec<String> =
-            ds.iter().filter(|l| l.nhom == NHOM_GHIM || l.nhom == NHOM_QUEN).map(|l| he_thong::khoa_loi_tat(Path::new(l.duong_dan.as_str()))).collect();
+            ds.iter().filter(|l| la_cum(l)).map(|l| he_thong::khoa_loi_tat(Path::new(l.duong_dan.as_str()))).collect();
         let (Ok(tu), Ok(den)) = (usize::try_from(tu - dau as i32), usize::try_from(den - dau as i32)) else { return };
         if tu == den || tu >= khoa.len() || den >= khoa.len() {
             return;

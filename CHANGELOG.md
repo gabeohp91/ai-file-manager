@@ -2,6 +2,14 @@
 
 **Tiếng Việt** · [English](#english)
 
+## 1.3.1 (2026-12-22)
+
+**Sửa lỗi**
+
+- Kết quả tìm trong thư mục có hình thu nhỏ (ảnh, video, tài liệu, thư mục có ảnh bên trong), chỉ nạp cho phần đang nhìn thấy nên tìm ra nhiều vẫn nhẹ.
+- Mở một thư mục từ kết quả tìm rồi bấm Lùi thì về lại đúng kết quả đó: còn chữ đã gõ, không phải tìm lại, thư mục vừa mở được chọn sẵn. Áp dụng cho cả tìm trong thư mục và tìm cả máy.
+- Lùi, Tới giữ đúng chỗ đang cuộn thay vì nhảy lên đầu, ở mọi kiểu xem, cả hai ngăn, thư mục thường cũng như kết quả tìm.
+
 ## 1.3.0 (2026-12-16)
 
 **Mới**
@@ -111,6 +119,14 @@
 <a id="english"></a>
 
 # Changelog
+
+## 1.3.1 (2026-12-22)
+
+**Fixed**
+
+- Results of a search inside a folder show thumbnails (pictures, videos, documents, folders with pictures inside), loaded only for the part in view so large result lists stay light.
+- Opening a folder from search results and pressing Back returns to those same results: the typed text is still there, nothing is searched again, and the folder just opened is selected. Works for both folder search and whole-computer search.
+- Back and Forward keep the scroll position instead of jumping to the top, in every view, in both panes, for ordinary folders and search results alike.
 
 ## 1.3.0 (2026-12-16)
 

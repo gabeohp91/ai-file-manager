@@ -40,6 +40,12 @@ const SO_UU_TIEN_CAO: usize = 64;
 /// At most this many 256 images loaded for the extra large icons grid.
 /// Lưới biểu tượng rất lớn nạp tối đa chừng này hình 256.
 const TOI_DA_256: usize = 400;
+/// Images kept in memory for search results (asked for as rows come into view), and how long to
+/// gather rows before asking.
+/// Số hình giữ trong bộ nhớ cho kết quả tìm (xin khi hàng vào tầm nhìn), và thời gian gom các hàng
+/// trước khi xin.
+const GIU_TIM: usize = 400;
+const GOM_TIM: Duration = Duration::from_millis(30);
 /// Store sizes the sharp preview image is made from (the smallest one covering the box).
 /// Các cỡ kho để làm hình xem trước nét (cỡ nhỏ nhất phủ đủ ô).
 const CO_NET: [u32; 3] = [512, 1024, 2048];
@@ -152,6 +158,12 @@ struct TrangThaiHinh {
     /// Folder and item count of the last grid load.
     /// Thư mục và số mục của lần nạp lưới gần nhất.
     khoa_nap: String,
+    /// Search result images: files whose rows were just drawn without one, and the files loaded that
+    /// way (oldest first).
+    /// Hình của kết quả tìm: các tệp mà hàng vừa vẽ còn thiếu hình, và các tệp đã nạp theo cách đó
+    /// (cũ nhất trước).
+    can_tim: Vec<(PathBuf, i64, u64)>,
+    thu_tu_tim: VecDeque<String>,
     nap_luc: Option<Instant>,
     lon_xin: Option<(String, Instant)>,
     so_do: SoDo,
@@ -164,6 +176,7 @@ thread_local! {
     static HEN_MO: Timer = Timer::default();
     static HEN_O_XEM: Timer = Timer::default();
     static HEN_THU: Timer = Timer::default();
+    static HEN_TIM: Timer = Timer::default();
     static LUOI: Cell<bool> = const { Cell::new(false) };
     static CHI_BIEU_TUONG: Cell<bool> = const { Cell::new(false) };
     static CO_LUOI: Cell<u32> = const { Cell::new(CO_NHO) };
@@ -474,9 +487,17 @@ pub fn nap_luoi(trang_thai: &TrangThai) {
     let tab = trang_thai.tab_hien();
     let so_ngan = if tab.chia_doi { 2 } else { 1 };
     let mut khoa_nap = String::new();
+    let mut co_tim = false;
     for ngan in &tab.ngan[..so_ngan] {
         if ngan.dang_tai() {
             return;
+        }
+        // Search results ask for their own images as they are drawn (`can_hinh`).
+        // Kết quả tìm tự xin hình khi được vẽ (`can_hinh`).
+        if ngan.dang_o_tim() {
+            co_tim = true;
+            khoa_nap.push_str(&format!("{}|tim|", ngan.ma()));
+            continue;
         }
         // The rebuild count, not the item count: a refresh, or a temporary file renamed to its final
         // name, changes the list without changing how many items it has.
@@ -502,12 +523,12 @@ pub fn nap_luoi(trang_thai: &TrangThai) {
     // `TOI_DA_256` hình (phần còn lại hiện biểu tượng lớn).
     let toi_da = if co > 144 { TOI_DA_256 } else { usize::MAX };
     let mut ds: Vec<(PathBuf, i64, u64)> = Vec::new();
-    for ngan in &tab.ngan[..so_ngan] {
+    for ngan in tab.ngan[..so_ngan].iter().filter(|n| !n.dang_o_tim()) {
         // Folders of a real folder show their first picture (`dai_dien`): asked on its background
         // thread, loaded here once found.
         // Thư mục con của một thư mục thật hiện ảnh đầu tiên của nó (`dai_dien`): hỏi ở luồng nền
         // của nó, nạp ở đây khi đã tìm thấy.
-        let co_dai_dien = ngan.vi_tri_ao().is_none() && !ngan.dang_o_tim();
+        let co_dai_dien = ngan.vi_tri_ao().is_none();
         for i in 0..ngan.so_hien() {
             if ds.len() >= toi_da {
                 break;
@@ -528,7 +549,12 @@ pub fn nap_luoi(trang_thai: &TrangThai) {
         for (k, (_, ngay, kich)) in cac_khoa.iter().zip(&ds) {
             ghi_dau(&mut t, k, (*ngay, *kich));
         }
-        let can: HashSet<&String> = cac_khoa.iter().collect();
+        if !co_tim {
+            t.thu_tu_tim.clear();
+            t.can_tim.clear();
+        }
+        let cua_tim: Vec<String> = t.thu_tu_tim.iter().cloned().collect();
+        let can: HashSet<&String> = cac_khoa.iter().chain(&cua_tim).collect();
         t.nho.retain(|k, _| can.contains(k));
         t.cu.retain(|k| can.contains(k));
         if t.dau.len() > TOI_DA_DAU.max(2 * can.len()) {
@@ -605,6 +631,95 @@ pub fn nap_luoi(trang_thai: &TrangThai) {
         t.so_do.luoi_tao = 0;
         t.so_do.luoi_ms_xong = thieu.is_empty().then_some(ms_lay_ngay);
     });
+}
+
+/// A search result row is being drawn: asks for its image if there is none yet. Rows drawn together
+/// are gathered into one request; a folder uses its first picture. Called while the core state is
+/// borrowed, so nothing is redrawn from here.
+/// Một hàng kết quả tìm đang được vẽ: xin hình của nó nếu chưa có. Các hàng vẽ cùng lúc gom thành
+/// một lần xin; thư mục thì dùng ảnh đầu tiên bên trong. Được gọi lúc lõi đang bị mượn, nên không
+/// vẽ lại gì từ đây.
+pub fn can_hinh(thu_muc: &Path, muc: &MucTep) {
+    let tep = if muc.la_thu_muc { crate::dai_dien::cua(thu_muc, muc) } else { xem_truoc::khoa_muc(thu_muc, muc) };
+    let Some(tep) = tep else { return };
+    let k = khoa(&tep.0);
+    let co = co_luoi();
+    let thieu = TT.with(|t| {
+        let mut t = t.borrow_mut();
+        ghi_dau(&mut t, &k, (tep.1, tep.2));
+        let khoa_co = (k, co);
+        if (t.nho.contains_key(&khoa_co.0) && !t.cu.contains(&khoa_co.0)) || t.khong.contains(&khoa_co) || t.tam_loi.contains(&khoa_co) || t.dang_xin.contains(&khoa_co) {
+            return false;
+        }
+        t.can_tim.push(tep);
+        true
+    });
+    if thieu {
+        HEN_TIM.with(|h| {
+            if !h.running() {
+                h.start(TimerMode::SingleShot, GOM_TIM, nap_tim);
+            }
+        });
+    }
+}
+
+/// Loads the images gathered by `can_hinh`: from the store right away, the others made in the background.
+/// Nạp các hình `can_hinh` đã gom: có trong kho thì lấy ngay, còn lại tạo ở nền.
+fn nap_tim() {
+    let co = co_luoi();
+    let (kho, mut ds) = TT.with(|t| {
+        let mut t = t.borrow_mut();
+        (t.kho.clone(), std::mem::take(&mut t.can_tim))
+    });
+    // The store is not open yet: the rows ask again when it opens (everything is redrawn then).
+    // Kho chưa mở: các hàng xin lại khi kho mở (lúc đó mọi thứ được vẽ lại).
+    let Some(kho) = kho else { return };
+    let mut da = HashSet::new();
+    ds.retain(|(p, _, _)| da.insert(khoa(p)));
+    if ds.is_empty() || !luoi() {
+        return;
+    }
+    let ket_qua = kho.lay_ngay_nhieu(&ds, co);
+    let mut thieu: Vec<&PathBuf> = Vec::new();
+    let mut co_moi = false;
+    TT.with(|t| {
+        let mut t = t.borrow_mut();
+        for ((p, _, _), kq) in ds.iter().zip(ket_qua) {
+            let k = khoa(p);
+            t.thu_tu_tim.retain(|x| *x != k);
+            t.thu_tu_tim.push_back(k.clone());
+            match kq {
+                Some(KetQuaHinh::Co(h)) => {
+                    t.cu.remove(&k);
+                    t.nho.insert(k, anh(&h));
+                    co_moi = true;
+                }
+                Some(KetQuaHinh::KhongCoHinh) => {
+                    if t.cu.remove(&k) {
+                        t.nho.remove(&k);
+                        co_moi = true;
+                    }
+                    t.khong.insert((k, co));
+                }
+                None => {
+                    t.dang_xin.insert((k, co));
+                    thieu.push(p);
+                }
+            }
+        }
+        while t.thu_tu_tim.len() > GIU_TIM {
+            if let Some(k) = t.thu_tu_tim.pop_front() {
+                t.nho.remove(&k);
+                t.cu.remove(&k);
+            }
+        }
+    });
+    if !thieu.is_empty() {
+        kho.yeu_cau(thieu, co, UuTien::Cao);
+    }
+    if co_moi {
+        goi_ve(true);
+    }
 }
 
 /// Thumbnail already loaded for a file (a folder's representative picture).
@@ -783,6 +898,12 @@ fn hinh_256(thu_muc: &Path, muc: &MucTep) -> (Image, bool, String) {
 /// Số đo gần nhất (cho chế độ tự đo).
 pub fn so_do() -> SoDo {
     TT.with(|t| t.borrow().so_do.clone())
+}
+
+/// Grid images held in memory right now.
+/// Số hình lưới đang giữ trong bộ nhớ.
+pub fn so_hinh_nho() -> usize {
+    TT.with(|t| t.borrow().nho.len())
 }
 
 /// Whether any images are still pending (per size).

@@ -291,6 +291,8 @@ fn ngan_gd(ngan: &Ngan, so_cot: usize) -> NganGD {
         tim_tm: ngan.dang_o_tim(),
         ao: so_ao(ngan.vi_tri_ao()),
         may_chu: loi::vi_tri_ao::la_may_chu(ngan.duong_dan()) || loi::vi_tri_ao::la_thu_vien(ngan.duong_dan()),
+        noi: ngan.noi().into(),
+        cuon_ve: ngan.cuon_ve().unwrap_or(-1.0),
         so_khoi_dau: (0..ngan.so_hien()).filter(|&i| ngan.muc_hien(i).and_then(|m| m.phu.as_ref()).is_some_and(|p| p.khoi == trang_ao::KHOI_DAU)).count() as i32,
     }
 }
@@ -985,7 +987,7 @@ impl BoDieuKhien {
         // Home: more Recent files available; Explorer's Home switches.
         // Trang chủ: còn tệp gần đây; công tắc Trang chủ của Explorer.
         gd.set_con_gan_day(trang_ao::CON_GAN_DAY.load(std::sync::atomic::Ordering::Relaxed));
-        gd.set_co_lui(ngan.co_the_lui());
+        gd.set_co_lui(ngan.co_the_lui() || o_ket_qua_tim || (tab.hoat_dong == 0 && tim_ca_may::co_the_ve(ngan)));
         gd.set_co_toi(ngan.co_the_toi());
         gd.set_co_len(ngan.co_the_len());
         dat_neu_khac(&self.manh_gd, manh_dia_chi(ngan.duong_dan(), 3));
@@ -1275,6 +1277,30 @@ impl BoDieuKhien {
         if let Some(yeu_cau) = self.sua(|t| viec(t.ngan_hd_mut())) {
             self.chay(yeu_cau);
         }
+        self.dong_bo();
+    }
+
+    /// Back (`lui`) or Forward of the active pane, through folders and search results.
+    /// Lùi (`lui`) hoặc Tới của ngăn đang hoạt động, qua các thư mục và các kết quả tìm.
+    pub fn di_lich_su(&self, lui: bool) {
+        if self.trang_thai.borrow().tab_hien().hoat_dong == 0 && tim_ca_may::di_lich_su(self, lui) {
+            return;
+        }
+        let (ma, di_duoc, yeu_cau) = self.sua(|t| {
+            let n = t.ngan_hd_mut();
+            let di_duoc = if lui { n.co_the_lui() } else { n.co_the_toi() };
+            (n.ma(), di_duoc, if lui { n.lui() } else { n.toi() })
+        });
+        if !di_duoc {
+            return;
+        }
+        match yeu_cau {
+            Some(yeu_cau) => self.chay(yeu_cau),
+            // Finished search results put back: nothing to run, but the pane may have left a search running.
+            // Đã đặt lại kết quả tìm xong: không chạy gì, nhưng ngăn có thể vừa bỏ dở một lần tìm.
+            None => tim_thu_muc::huy(ma),
+        }
+        self.dat_lai_hang_hd();
         self.dong_bo();
     }
 

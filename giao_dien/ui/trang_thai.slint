@@ -335,6 +335,13 @@ export struct NganGD {
     // Every visible item is selected (the checkbox in the header row).
     // Mọi mục đang hiện đều đã chọn (ô đánh dấu ở hàng tiêu đề).
     chon_het: bool,
+    // This visit of this pane (changes with every navigation, tab switch, new search), and where to
+    // scroll to when it changes: the index of the item at the top, -1 for the top of the list or the
+    // selected item.
+    // Lần ghé này của ngăn này (đổi mỗi lần điều hướng, đổi tab, tìm câu mới), và chỗ cần cuộn tới
+    // khi nó đổi: chỉ số của mục ở mép trên, -1 là đầu danh sách hoặc mục đang chọn.
+    noi: string,
+    cuon_ve: float,
 }
 
 // Info for the "Preview" pane (selected item of the active pane).
@@ -967,6 +974,9 @@ export global GD {
     // A pane reports its grid column count, rows per column (List layout) and its width.
     // Ngăn báo số cột lưới, số hàng mỗi cột (kiểu Danh sách) và bề rộng của nó.
     callback bao_luoi(int, int, int, length);
+    // A pane reports its scroll position for the visit `NganGD.noi` (see `cuon_ve`).
+    // Ngăn báo vị trí cuộn của lần ghé `NganGD.noi` (xem `cuon_ve`).
+    callback bao_cuon(int, string, float);
     // Details column: resize (id, width), mouse release (save), toggle, move (id, -1 / +1), size to fit.
     // Cột Chi tiết: kéo giãn (mã, bề rộng), thả chuột (lưu), bật / tắt, dời (mã, -1 / +1), vừa nội dung.
     callback doi_rong_cot(int, length);

@@ -678,6 +678,12 @@ fn thuc_hien_cu(ui: &CuaSo, bo: &BoDieuKhien, buoc: &str) -> Duration {
             crate::quet::nha(bo);
             ui.window().dispatch_event(WindowEvent::PointerReleased { position: slint::LogicalPosition::new(0.0, 0.0), button: slint::platform::PointerEventButton::Left });
         }
+        // Mouse wheel over a point: "x,y,delta" (logical pixels, negative scrolls down).
+        // Lăn chuột trên một điểm: "x,y,độ lăn" (điểm logic, âm là cuộn xuống).
+        "cuon" => match toa_do(gia_tri)[..] {
+            [x, y, dy] => ui.window().dispatch_event(WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(x, y), delta_x: 0.0, delta_y: dy }),
+            _ => eprintln!("Toạ độ phải có dạng x,y,độ lăn"),
+        },
         "chup" => {
             if let Err(e) = crate::chup::chup(ui, std::path::Path::new(gia_tri), None) {
                 eprintln!("{e}");
@@ -945,6 +951,7 @@ fn in_trang_thai(ui: &CuaSo, bo: &BoDieuKhien, nhan: &str) {
     );
     let chon_nhieu: Vec<String> = ngan.cac_muc_chon().iter().map(|m| m.ten.clone()).collect();
     let xem = gd.get_xem();
+    println!("[{nhan}] cuon={:?} o_tim={} dang_tim={} loc_gd=«{}» hinh_nho={}", if tim_ca_may::dang_hien() { Some(tim_ca_may::ngan_gd().cuon_ve) } else { ngan.cuon_ve() }, ngan.dang_o_tim(), ngan.dang_tim(), gd.get_loc(), hinh_xem::so_hinh_nho());
     println!(
         "[{nhan}] chon_nhieu: so_chon={} gd_so_chon={} muc=«{}» xem_so_chon={} xem_tong=«{}» xem_gom=«{}»",
         ngan.so_chon(),

@@ -409,7 +409,7 @@ mod kiem_thu {
         ghi_muc_go(&dk, thu_muc, 20_000, &ThanhPhan::MAC_DINH).unwrap();
         let doc = |t: &str| dk.doc_chuoi(KHOA_GO, t).unwrap();
         assert_eq!(doc("DisplayName"), "Quản lý tệp");
-        assert_eq!(doc("DisplayVersion"), "1.3.0");
+        assert_eq!(doc("DisplayVersion"), env!("CARGO_PKG_VERSION"));
         assert_eq!(doc("UninstallString"), r#""C:\Program Files\QuanLyTep\go_cai_dat.exe" --go"#);
         assert_eq!(doc("QuietUninstallString"), r#""C:\Program Files\QuanLyTep\go_cai_dat.exe" --go --im-lang"#);
         assert_eq!(doc("DisplayIcon"), r"C:\Program Files\QuanLyTep\quanlytep.exe,0");

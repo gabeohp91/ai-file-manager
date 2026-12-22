@@ -160,8 +160,8 @@ pub fn noi(ui: &CuaSo, bo: &Rc<BoDieuKhien>) {
 
     // ----- Navigation of the active pane -----
     // ----- Điều hướng của ngăn đang hoạt động -----
-    noi!(gd, bo, on_lui, |b| { b.dieu_huong(|n| n.lui()) });
-    noi!(gd, bo, on_toi, |b| { b.dieu_huong(|n| n.toi()) });
+    noi!(gd, bo, on_lui, |b| { b.di_lich_su(true) });
+    noi!(gd, bo, on_toi, |b| { b.di_lich_su(false) });
     noi!(gd, bo, on_len, |b| { b.dieu_huong(|n| n.len()) });
     noi!(gd, bo, on_lam_moi, |b| { b.lam_moi() });
     // Address bar: %VARIABLE%, shell:, UNC, files, commands (src/dia_chi.rs).
